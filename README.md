@@ -1,0 +1,38 @@
+# Software Factory
+
+**Open source platform where AI agents build software step by step, and people approve every step.**
+
+You describe an idea or point it at an existing repo. Agents write the requirements, design, code, tests, security checks and deployment, one stage at a time. Each stage ends at a **gate**: automated checks, then an independent AI reviewer, then a human who approves, asks for changes, or sends the work back. The factory learns from that feedback.
+
+```
+idea ─► requirements ─► design ─► plan ─► code ─► test ─► security ─► review ─► build ─► infra ─► deploy
+            ✋            ✋        ✋       ✋       ✋        ✋          ✋         ✋        ✋        ✋
+                       ✋ = gate: automated checks → AI reviewer → human approval
+```
+
+> **Status: design phase (P0).** No code yet. The design is in [`docs/`](docs/); the first working version (P1) comes next.
+
+## Key ideas
+- **Any project, any cloud.** Stack Packs teach the factory a tech stack; Cloud Packs teach it a deployment target. A generic fallback pack covers everything else.
+- **Humans stay accountable.** Human approval at every gate by default; looser gate modes are opt‑in and governed.
+- **Runs in your AWS account.** Reference deployment uses Amazon Bedrock AgentCore, Bedrock (Claude), EKS, PostgreSQL and S3. Your code and data stay with you. A non‑AWS deployment flavor is planned.
+- **Enterprise features included.** SSO, multi‑tenancy, guardrails and compliance are part of the open source edition.
+- **Python** core, Temporal for durable pipelines, Cedar + OPA for policy, MCP for agent tools.
+
+## Documentation
+| Doc | What it covers |
+|---|---|
+| [Architecture](docs/design/01-architecture.md) | Stages, gates, gate modes, onboarding existing repos |
+| [Platform capabilities](docs/design/02-platform-capabilities.md) | Everything the platform offers |
+| [AWS deployment](docs/design/03-aws-deployment-and-distribution.md) | How it installs and runs on AWS |
+| [Platform Core](docs/design/04-platform-core.md) | The 12 shared services and their providers |
+| [Design review](docs/design/05-design-review.md) | Known gaps and their status |
+| [Threat model](docs/design/06-security-threat-model.md) | Security of the factory itself |
+| [Domain model](docs/design/07-domain-model.md) | Entities, state machines, artifact schemas |
+| [P1 gap designs](docs/design/08-p1-gaps-design.md) | Concurrency, review fatigue, failure handling, multi‑repo |
+| [Stack Packs](docs/design/09-stack-packs.md) | How stacks plug in; the first pack (Python/FastAPI) |
+| [Roadmap](docs/design/roadmap.md) | Phases P0–P4 |
+| [Decisions (ADRs)](docs/adr/) | Why we chose what we chose |
+
+## Licence
+[Apache License 2.0](LICENSE)

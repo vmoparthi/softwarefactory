@@ -1,0 +1,383 @@
+# Software Factory — Platform Core (v0.1 draft)
+
+> Decisions: [ADR-0002](../adr/0002-agentcore-first-provider-flavors.md), updated by [ADR-0006](../adr/0006-community-first-fully-open-source.md) (Community first, fully open source) and [ADR-0005](../adr/0005-python-core-language.md) (Python). Related: [01](01-architecture.md) · [02](02-platform-capabilities.md) · [03](03-aws-deployment-and-distribution.md)
+
+## 1. What the Platform Core is
+
+The Platform Core is the set of **shared services every agent, stage and Pack uses**. Stage agents never talk to AWS, a database or a model provider directly. They talk to Core interfaces. Each interface has **providers**, and a **flavor** is a set of providers deployed together.
+
+```
+Experience     Console · CLI · API/SDK · Chat · IDE
+Delivery       Intake · Onboarding · Pipelines · Build/Test · Infra · Release · Operate
+──────────────────────────── PLATFORM CORE ────────────────────────────
+ Execution     1 Orchestration   2 Isolated Runtime   3 Models   4 Tools
+ Intelligence  5 Context         6 Memory
+ Trust         7 Identity        8 Policy     9 Governance     10 Evaluation
+ Operations    11 Observability & Cost                12 Events & Integration
+ Cross-pillar  Human Feedback Loop (§3.13)
+──────────────────────────────── PROVIDERS ────────────────────────────
+ agentcore (AWS, first)      local (developer laptops, CI)      oss (Community, P3)
+Ecosystem      Stack · Cloud · Agent · Policy · Tool Packs
+```
+
+New pillars compared with the earlier docs: **Evaluation** (10) and **Events & Integration** (12). Pillars that were thin before and are now fully designed here: **Context**, **Memory**, **Tools** (Tool Gateway) and **Identity** (agent identity and delegation).
+
+**Why Evaluation is in Trust:** gates judge the *work* (this spec, this code); evals judge the *workers* (this agent version, prompt, model, tool or memory rule) and decide what may ship. That is quality control, next to Governance.
+
+### Flavors
+
+| | **`agentcore`** (build first: Community default on AWS) | **`local`** (build first, alongside) | **`oss`** (later: non‑AWS portability) |
+|---|---|---|---|
+| Target | **Open source Community edition deployed in the user's AWS account** ([ADR-0006](../adr/0006-community-first-fully-open-source.md)) | Developers' laptops, our CI, contributors, demos | The same Community edition on any Kubernetes, other clouds, on‑prem |
+| Approach | **Amazon Bedrock AgentCore** managed services wherever they exist | Everything in Docker Compose on one machine; fake or real model provider | Self‑hosted open source components |
+| Production‑safe? | Yes | **No** (container isolation only; single user) | Yes |
+| Selected by | `platform.flavor: agentcore` | `platform.flavor: local` | `platform.flavor: oss` |
+| Mixing | Per‑pillar overrides via `providers.<pillar>` | Same (e.g. `local` with real Bedrock) | Same |
+
+**Why `local` exists (gap B1):** with AgentCore first, every developer and CI run would otherwise need an AWS account. `local` runs the conformance suite offline, gives contributors a way in, and **reuses most `oss` providers** (MCP Gateway, Postgres memory, Cedar/OPA). Building it in P1 therefore also does much of the P3 open source work early.
+
+> AgentCore feature availability changes quickly (some features have been in preview). **Before each phase, check the current AgentCore docs** for GA status, regions, quotas and limits, and update this section. The installer's pre‑flight checks ([03 §4](03-aws-deployment-and-distribution.md)) catch problems in customer accounts.
+
+---
+
+## 2. Pillar‑to‑provider map
+
+| # | Pillar | `agentcore` | `local` | `oss` |
+|---|---|---|---|---|
+| 1 | Orchestration | **Temporal** on EKS (Postgres persistence); AgentCore Runtime invoked from Temporal activities | Temporal dev server (Postgres container) | **Temporal** on Kubernetes (Postgres) |
+| 2 | Isolated Runtime | **AgentCore Runtime** (session‑isolated microVMs); **AgentCore Code Interpreter & Browser**; **CodeBuild** for heavy builds | One **Docker container** per agent run (rootless, no host mounts, restricted network) | Kubernetes pods with **gVisor/Kata**; Firecracker later; BuildKit for image builds |
+| 3 | Models | **Amazon Bedrock** (Claude), cross‑region inference, prompt caching, **Bedrock Guardrails** | **Fake provider** (recorded responses, for tests) or real Bedrock / Anthropic API with the developer's own credentials | Anthropic API, Bedrock or other providers through our gateway; local models optional |
+| 4 | Tools | **AgentCore Gateway** (MCP endpoint, API/Lambda targets, tool search) | Our **MCP Gateway** (same as `oss`) | Our **MCP Gateway** service |
+| 5 | Context | Our **Context Engine** + **Amazon S3 Vectors** as the vector store (embeddings via Bedrock; decided 2026‑12‑19) | Our Context Engine + **pgvector** | Our Context Engine + **pgvector** + code index |
+| 6 | Memory | **AgentCore Memory** + our governance layer | Our Memory service on **Postgres + pgvector** | Same as `local` |
+| 7 | Identity | Customer IdP (Okta/Entra) or **Cognito**; **AgentCore Identity** for agents + token vault; **STS / IAM** for cloud | Single dev user; tokens from env/file vault | **Keycloak** (or any OIDC IdP); token vault on **OpenBao / Vault**; OIDC federation |
+| 8 | Policy | **Cedar** (AgentCore Policy at the Gateway where available, else our Cedar engine) + **OPA** | Cedar + OPA (same policies) | Cedar + OPA |
+| 9 | Governance | Our Gate Engine + Feedback Ledger (Postgres); audit in **S3 Object Lock** + **CloudTrail** | Gate Engine + Ledger; audit to local MinIO | Gate Engine + Ledger; audit in WORM object store |
+| 10 | Evaluation | Our Eval service; AgentCore Evaluations where available; results in S3 | Eval service; results on disk; **runs in CI** | Eval service; results in Postgres/object store |
+| 11 | Observability & Cost | **AgentCore Observability** → CloudWatch, OTel; cost tags + CUR + our meter | OTel → console / Jaeger | **OTel Collector** → Grafana / Tempo / Loki / Prometheus (Langfuse optional) |
+| 12 | Events & Integration | **EventBridge**; Marketplace Metering & License Manager | In‑process bus + webhooks | NATS or Kafka (optional); webhooks |
+
+**Database (all flavors):** one PostgreSQL 15+ holds platform records, the Feedback Ledger and Temporal state ([ADR-0003](../adr/0003-single-postgres-database.md)). Everything else lives in git, the object store or the Memory provider.
+
+Same in every flavor: the Gate Engine, the Context Engine, pipeline definitions, Pack formats, the API, the Console and the CLI. **Everything users and Pack authors see is identical; only the providers underneath change.**
+
+---
+
+## 3. Pillar designs
+
+### 3.1 Orchestration
+> Why Temporal (running on Kubernetes) and not a Kubernetes‑native workflow engine: [ADR-0004](../adr/0004-orchestration-temporal-on-kubernetes.md). Concurrency, deploy locks and failure handling: [08](08-p1-gaps-design.md).
+
+Two levels:
+- **Macro (pipeline):** a Temporal workflow per Pipeline Run; a child workflow per Stage. Gates are workflow steps; human approvals are Temporal *signals* that can wait for days. Rework loops, retries, timeouts and escalation live here.
+- **Micro (inside a stage):** the agent loop (Claude Agent SDK) running inside the Runtime: planning, tool calls, sub‑agents. For parallel coding, the Planner's task list becomes a Temporal fan‑out of child workflows, each starting its own Runtime session, then a merge step.
+
+**AgentCore flavor:** a Temporal activity calls `InvokeAgentRuntime` with a session id per agent run. Long tasks run asynchronously; the activity heartbeats and waits for completion. The session id is stored on the `AgentRun` record for tracing and replay.
+
+### 3.2 Isolated Runtime
+| Requirement | Design |
+|---|---|
+| One sandbox per agent run | AgentCore Runtime session (microVM isolation) per `AgentRun`; OSS: one pod per run |
+| Toolchains per stack | Stack Pack ships a **runtime image** (e.g. Node 22 + pnpm + git) pushed to ECR; the agent container is built on a common factory base image |
+| Code execution | Inside the session, plus **AgentCore Code Interpreter** for throwaway analysis |
+| Web access (docs, UI tests) | **AgentCore Browser** tool, behind egress policy |
+| Heavy builds (Docker images, large compiles) | Delegated to **CodeBuild** (AgentCore flavor) or BuildKit jobs (OSS) by a Build tool; the agent never needs Docker‑in‑Docker |
+| Long work | Session limits respected by splitting work into tasks; Temporal resumes across sessions; workspace state lives in git, not in the sandbox |
+| Network | Runtime in **VPC mode** with egress via allow‑listed endpoints (git host, package mirrors, Bedrock, Gateway) |
+| Credentials | None baked in; per‑run credentials from Identity (§3.7) |
+
+### 3.3 Models (Model Gateway)
+- **One internal API** for all model calls; agents never call providers directly.
+- **Routing by stage and task**, set in policy:
+
+  | Use | Model tier (example) |
+  |---|---|
+  | Architecture, AI review, security review | Most capable Claude model (Opus class) |
+  | Implementation, tests | Balanced Claude model (Sonnet class) |
+  | Triage, summarising, classification | Fast Claude model (Haiku class) |
+- **Prompt caching** for stable context prefixes (role prompt, conventions, repo map) to cut cost and latency.
+- **Fallback:** region / inference profile fallback on Bedrock; optional Anthropic API fallback, **off by default**, enabled by the operator.
+- **Guardrails:** Bedrock Guardrails (AgentCore flavor) for PII and content filters; OSS uses our filter middleware.
+- **Budgets enforced here:** each call carries `org/project/workitem/stage/agentRun` tags; the gateway refuses calls once a budget is spent.
+- **Model upgrades are governed:** a new model version must pass the Eval suite (§3.10) and get approval before routing changes.
+
+### 3.4 Tools (Tool Gateway)
+| Capability | Design |
+|---|---|
+| Single MCP endpoint per agent run | Agents see one MCP server; the Gateway fans out to targets |
+| Tool targets | In‑sandbox tools (filesystem, shell, git, test runner); remote tools: GitHub/GitLab, Jira, scanners, IaC plan/apply, cloud deploy, CodeBuild; Lambda and OpenAPI targets |
+| Tool registry | Every tool has a name, version, owner, risk level (read / write / deploy / destructive) and input schema; Tool Packs register tools |
+| Permissions | Allowed tools = stage allow‑list ∩ agent identity permissions ∩ delegating user's permissions; evaluated by Policy (§3.8) **on every call** |
+| Tool search | Agents get a small default tool set plus semantic search for the rest, so tool descriptions don't flood the context |
+| Outbound auth | Gateway injects credentials from the Identity token vault; the agent never sees raw tokens |
+| Limits & audit | Per‑tool rate limits, timeouts, payload size caps; every call logged with inputs (redacted), outputs and decision |
+| High‑risk tools | `deploy` and `destructive` tools only callable when the related gate is approved (checked through a gate token) |
+
+**AgentCore flavor:** AgentCore Gateway hosts remote targets; in‑sandbox tools run in the Runtime. **OSS:** our MCP Gateway service with the same registry format.
+
+### 3.5 Context (Context Engine)
+Builds the input for **every** agent invocation. Same engine in both flavors; only retrieval storage differs.
+
+```mermaid
+flowchart LR
+  R[Role prompt - stage] --> A
+  C[Conventions - Stack Pack + org standards] --> A
+  P[Policy constraints - allowed tools, rules] --> A
+  T[Task + acceptance criteria] --> A
+  U[Upstream artifacts - via traceability graph] --> A
+  K[Retrieved code & docs - index] --> A
+  M[Relevant memories] --> A
+  F[Gate feedback - on rework] --> A
+  A[Assembler] --> B[Budget allocator + ranking]
+  B --> X[Compaction / summarise overflow]
+  X --> O[Final context: stable cached prefix + dynamic suffix]
+```
+
+| Concern | Design |
+|---|---|
+| Ordering for caching | Stable parts first (role, conventions, repo map) so prompt caching hits; task‑specific parts last |
+| Token budgets | Per stage, e.g. Design 60% artifacts / 20% memory / 20% code; configurable |
+| Retrieval | Code index (symbols, files, dependency graph) + document embeddings; refreshed on each merge |
+| Upstream artifacts | Pulled by link, not by search: the Coder always gets its task, the related stories and the relevant design sections |
+| Untrusted content | Repo files, issues and web pages are marked as data; instructions inside them are not followed |
+| Explainability | Each agent run stores a **context manifest** (what was included and why) for debugging and audit |
+
+### 3.6 Memory
+| Scope | Lives for | Examples | AgentCore namespace (example) |
+|---|---|---|---|
+| **Run** (short‑term) | One agent run | Working notes, tool results | Short‑term events, session = `agentRunId` |
+| **Work Item** | Until the Work Item closes | Decisions taken, open questions, rework history | `/org/{o}/project/{p}/workitem/{w}` |
+| **Project** | Project lifetime | Architecture decisions, known pitfalls, reviewer preferences for this repo | `/org/{o}/project/{p}` |
+| **Org** | Indefinite | Standards learned from reviews across projects | `/org/{o}` |
+
+| Memory type | Meaning | Written by |
+|---|---|---|
+| Episodic | What happened (summaries of runs and gates) | Automatic, at the end of each run |
+| Semantic | Facts and decisions ("the service uses Postgres, not DynamoDB") | Extracted automatically, linked to its source artifact |
+| Procedural | Rules learned ("always add idempotency keys to payment handlers") | Proposed by agents from repeated human feedback; **needs human approval** before use |
+| Preference | How specific reviewers or teams like things | Extracted from review comments |
+
+Most project and org memories come from human gate feedback, through the **feedback ladder** in §3.13.
+
+**Governed memory (important for safety and trust):**
+- Project and org memories that change agent behaviour (procedural) go through an **approval gate**, just like code.
+- Every memory records its **source** (run, artifact, comment) and can be traced, edited or deleted.
+- **Poisoning defence:** memories extracted from untrusted content are tagged and never promoted to procedural memory automatically.
+- **Tenant isolation:** namespaces are enforced by Identity and Policy; one org can never read another's memory.
+- **Retention:** configurable per scope; deleting a project deletes its memories.
+
+**AgentCore flavor:** AgentCore Memory, with short‑term events for runs and long‑term strategies (semantic, summary, user‑preference, custom) for the higher scopes. Our Memory service adds the approval workflow, source links and audit on top. **OSS:** the same service on Postgres + pgvector.
+
+### 3.7 Identity
+| Principal | How it is identified | Provider (`agentcore` · `oss`) |
+|---|---|---|
+| Human user | SSO through the customer IdP (SAML/OIDC); SCIM for provisioning | Okta/Entra/Cognito · Keycloak/any OIDC |
+| Agent definition | Workload identity per agent type and version (e.g. `coder@1.4`) | AgentCore Identity · our identity service |
+| Agent run | Short‑lived credential per run, bound to the run's session | AgentCore Identity · Vault/OpenBao |
+| Pack / tool | Signed publisher identity; tool registered with an owner | Registry signing (cosign) |
+| Cloud access | STS role per environment, assumable only from the matching runner/session after gate approval | IAM / STS · OIDC federation |
+
+**Delegation (on‑behalf‑of):** every agent run carries **who started the Work Item** and **which agent is acting**. What an agent can do = *agent permissions* ∩ *delegating user's permissions* ∩ *policy for this stage and environment*. An agent can never do more than the human it acts for.
+
+**Token vault:** OAuth tokens for GitHub, Jira, Slack and similar are stored in the vault (AgentCore Identity or Vault). The Tool Gateway uses them; agents never see them. Where a tool needs user consent (three‑legged OAuth), the user grants it once in the Console.
+
+### 3.8 Policy
+| Enforcement point | Question answered | Engine |
+|---|---|---|
+| **Tool call** (every call) | May this agent, for this user, call this tool with these arguments now? | **Cedar** (AgentCore Policy at the Gateway when available; otherwise Cedar in our Gateway) |
+| **Gate** | Do these results meet the bar to move on? Who must approve? | **OPA** gate policies |
+| **IaC plan** | Is this infrastructure change allowed? | **OPA** / Conftest rules from Cloud and Policy Packs |
+| **Model call** | Is this content allowed; is the budget left? | Guardrails + Model Gateway budget rules |
+| **Memory write** | May this memory be stored or promoted? | Cedar + approval workflow |
+| **Data access** | Which namespaces, repos and artifacts can this principal read? | Cedar |
+
+- **Policy layers:** Org guardrails (cannot be weakened) → Workspace → Project → Stage.
+- **Policy as code**, versioned in git, tested in CI, changes go through their own gate.
+- **Why two engines:** Cedar is built for fast authorisation decisions ("can X do Y on Z"); OPA is better for checking documents such as IaC plans and gate results. Both are open source, so the OSS flavor uses the same languages.
+
+### 3.9 Governance
+- Gate Engine with three layers (automated → AI review → human), as in 01 §4.
+- Separation of duties, two‑person rule for prod, approval routing by role.
+- Time‑limited **waivers** with justification.
+- **Governed changes to the factory itself:** new agent versions, prompts, model routes, tools, procedural memories and policies all go through gates.
+- **Agent registry:** every agent version with owner, eval results, approval status; only approved versions can run in production pipelines.
+- **Feedback Ledger:** every human gate action stored as a structured record (see §3.13). Append‑only in Postgres, copied to the audit store.
+- **Immutable audit:** every decision, tool call and approval. AgentCore flavor: S3 Object Lock + CloudTrail; OSS: WORM object store.
+- **Evidence export** mapped to compliance controls (Enterprise).
+
+### 3.10 Evaluation
+**Gates vs evals**
+
+| | Gates | Evals |
+|---|---|---|
+| Judge | The *work*: this spec, this code, this deploy | The *workers*: agent version, prompt, model, tool, memory rule |
+| When | Every pipeline run | Before a factory change ships (offline), and continuously on real runs (online) |
+| Acted on by | The project team | The platform team and agent owners |
+
+(Testing the *product being built* is neither: that is the Testing stage.)
+
+**Flow**
+```
+change to the factory (prompt · agent version · model route · tool · procedural memory · policy)
+   └─► OFFLINE EVAL: benchmark suite for the affected agents/stages ── fail ─► blocked
+          └─ pass ─► Governance: agent registry approval
+                       └─► CANARY: ~10% of runs (Orchestration routes by version)
+                              └─► ONLINE EVAL on Observability signals
+                                     └─► promote to 100% · or roll back automatically
+```
+
+| Element | Design |
+|---|---|
+| **Eval dataset** | Per agent and stage: (input snapshot, expected properties). Sources: curated tasks, **human override cases from the Feedback Ledger**, reroute cases (charged to the *upstream* agent), incidents. Stored versioned in object storage; tenant data stays in the tenant |
+| **Scorers** | Deterministic (tests pass, schema valid, policy clean) first; rubric scoring by a judge model second; pairwise comparison against the current version |
+| **Offline suites** | Run in CI on the `local` flavor (fake or real model) and before every release on `agentcore` |
+| **Release rule** | No regression beyond tolerance on any blocking metric; cost increase within budget |
+| **Canary rules** | Start at ~10% of runs; promote after N runs with first‑pass gate rate and override rate not worse than baseline; automatic rollback on breach |
+| **Online metrics** | First‑pass gate rate, rework loops, reroutes caused, human override rate, cost per accepted output, by agent version |
+| **AI reviewer calibration** | At every gate, compare the AI reviewer's verdict with the human's. Track agreement; when it drops, retune the rubric or prompt. Disagreements become dataset cases |
+| **Triggers** | Any change listed above, new model versions, and a scheduled weekly run to catch drift |
+
+### 3.11 Observability & Cost
+| Signal | Design |
+|---|---|
+| Traces | OpenTelemetry with GenAI semantic conventions; one trace per Work Item spanning API → Temporal → Runtime session → model calls → tool calls |
+| Agent run replay | Full timeline: context manifest, model turns, tool calls, outputs |
+| Metrics | Stage lead time, gate first‑pass rate, human wait time, rework loops, token usage, cache hit rate, tool error rate, DORA metrics |
+| Logs | Structured, secrets redacted |
+| Cost attribution | Every model call, Runtime session, tool call and build tagged `org/project/workitem/stage`; AWS cost allocation tags + CUR for infrastructure |
+| Budgets | Per org, project and Work Item; soft alerts and hard stops enforced at the Model Gateway and Runtime launcher |
+| Dashboards | AgentCore flavor: CloudWatch GenAI observability + factory Console; OSS: Grafana + Console |
+
+### 3.12 Events & Integration
+- Every state change emits a platform event (list in 02 §5).
+- AgentCore flavor: **EventBridge** bus in the customer's account, so customers can add their own rules and targets. OSS: webhooks, plus NATS or Kafka optionally.
+- Inbound triggers: SCM webhooks, tracker updates, schedules, alerts, CVE feeds.
+- Marketplace integration: licence checks (License Manager) and usage records (Metering Service).
+
+### 3.13 Human Feedback Loop (cross‑pillar)
+
+**1. Capture.** Every human action at a gate creates a **Feedback Record**:
+
+| Field | Example |
+|---|---|
+| Decision | `approve` · `request_changes` · `reject` · `reroute` · `take_over` |
+| Comments | Anchored to the artifact location (file and line, spec section, plan resource) |
+| Category | requirement misunderstood · architecture · correctness · security · style · cost · test gap |
+| Severity | blocking / non‑blocking |
+| Reroute target | Stage to return to + reason; **root‑cause stage** for attribution |
+| Human edits | The diff, if the reviewer took over |
+| Context | Agent version, model, context manifest id, AI reviewer verdict at the same gate |
+| Who | Reviewer identity and role |
+
+**2. Store.**
+
+| Layer | Holds | Role |
+|---|---|---|
+| Git | PR comments, takeover commits | Human‑readable history |
+| **Feedback Ledger** (Governance, Postgres, append‑only) | The structured record | Source of truth for every later use |
+| Audit store | Immutable copy | Compliance |
+| Memory (derived) | Lessons pulled from feedback | Reuse by agents |
+| Eval dataset (derived) | Override and reroute cases | Testing future agent versions |
+
+Memory and eval data are *derived* from the Ledger and can always be traced back to it, or rebuilt from it.
+
+**3. Use, at four horizons.**
+- **This run:** `request_changes` becomes a structured rework task, injected by the Context Engine as top‑priority "gate feedback". `reroute` makes Orchestration send the Work Item back to the named stage. Downstream artifacts are marked **stale** and rebuilt. If anything was already deployed, the reroute creates a fix‑forward Work Item or a rollback; it never silently changes deployed state. `take_over` makes the human's diff the new artifact.
+- **This Work Item:** decisions go into Work Item memory, so later stages don't repeat the mistake.
+- **Project and org: the feedback ladder.** Repeated feedback moves down to cheaper, more reliable layers:
+  ```
+  1 comment ─► 2 memory ─► 3 approved rule ─► 4 rubric / convention ─► 5 automated check
+   one-off     preference   procedural memory   AI reviewer rubric or      lint / OPA / Cedar rule
+               or fact      (needs approval)    Stack Pack conventions     (gate Layer 1)
+  ```
+  The same correction about 3 times in a project → a rule is *proposed*; a human with the right role approves it. The same rule across projects → proposed as an org standard, rubric item or convention. If it can be checked mechanically → it becomes a deterministic check. **Goal: humans make each correction once.**
+- **The factory itself:** overrides and reroutes become eval cases (§3.10); analytics show which agents and stages cause rework and why.
+
+**4. Safeguards.** Only reviewers with the right role can create rules. Conflicting rules are flagged for a human. Unused or overridden rules expire. Every derived item can be edited or deleted. Secrets and personal data are redacted before anything becomes memory. Feedback stays within the customer's org and is never used for model training unless they opt in.
+
+---
+
+## 4. Provider interfaces (contract sketch)
+
+All in the `sf_core_sdk` package ([ADR-0005](../adr/0005-python-core-language.md): Python `Protocol` classes). Every provider implements the same interface and passes a shared **conformance test suite**, so flavors behave the same.
+
+```python
+from typing import AsyncIterator, Protocol, Any
+
+class RuntimeProvider(Protocol):
+    async def start_session(self, spec: AgentRunSpec) -> SessionRef: ...      # image, env, limits, identity
+    def invoke(self, session: SessionRef, inp: AgentInput) -> AsyncIterator[AgentEvent]: ...
+    async def stop(self, session: SessionRef) -> None: ...
+
+class ModelProvider(Protocol):
+    def complete(self, req: ModelRequest, tags: CostTags) -> AsyncIterator[ModelEvent]: ...
+    async def list_models(self) -> list[ModelInfo]: ...
+
+class ToolGateway(Protocol):
+    async def endpoint_for(self, run: AgentRunRef) -> McpEndpoint: ...         # one MCP endpoint per run
+    async def register(self, tool: ToolDefinition) -> None: ...
+
+class MemoryProvider(Protocol):
+    async def append_event(self, scope: MemoryScope, event: MemoryEvent) -> None: ...
+    async def search(self, scope: MemoryScope, query: str, k: int) -> list[MemoryRecord]: ...
+    async def propose(self, scope: MemoryScope, record: MemoryRecord) -> ProposalId: ...  # governed write
+    async def delete(self, scope: MemoryScope, record_id: str) -> None: ...
+
+class RetrievalProvider(Protocol):                                             # used by the Context Engine
+    async def index(self, source: SourceRef) -> None: ...
+    async def query(self, q: RetrievalQuery) -> list[RetrievedChunk]: ...
+
+class IdentityProvider(Protocol):
+    async def issue_run_credential(self, run: AgentRunRef, on_behalf_of: UserRef) -> RunCredential: ...
+    async def get_outbound_token(self, run: AgentRunRef, connection: ConnectionRef) -> TokenHandle: ...
+
+class PolicyEngine(Protocol):
+    async def authorize(self, req: AuthzRequest) -> Decision: ...               # Cedar
+    async def evaluate(self, package: str, inp: Any) -> PolicyResult: ...       # OPA
+
+class TelemetrySink(Protocol):
+    async def export(self, spans: list[Span], metrics: list[Metric]) -> None: ...
+
+class EventBus(Protocol):
+    async def publish(self, event: PlatformEvent) -> None: ...
+```
+All argument and result types are Pydantic models in `sf_core`. Providers live in separate packages (`sf_providers_agentcore`, `sf_providers_local`, `sf_providers_oss`) and are discovered through Python entry points, so third parties can ship their own.
+
+**Flavor config example:**
+```yaml
+platform:
+  flavor: agentcore            # agentcore | local | oss
+  region: us-east-1
+providers:                     # optional per-pillar overrides
+  memory: agentcore            # or: postgres
+  retrieval: s3-vectors        # default for agentcore; or: pgvector (local/oss), opensearch
+  runtime: agentcore           # or: k8s-gvisor
+  models:
+    default: bedrock
+    fallback: none             # or: anthropic-api (if the operator allows)
+```
+
+---
+
+## 5. Build plan: AgentCore first, portable flavor later
+
+Phases are in the single roadmap: [roadmap.md](roadmap.md). In short: `local` + `agentcore` flavors in P1–P2 (all open source, Community on AWS); the non‑AWS `oss` flavor later.
+
+**Guardrail for the plan:** even while only the AgentCore flavor ships, no stage agent or Pack may import an AWS SDK directly; everything goes through Core interfaces. This keeps the OSS flavor a provider swap, not a rewrite.
+
+---
+
+## 6. Risks
+| Risk | Mitigation |
+|---|---|
+| AgentCore limits (session length, image size, quotas, regions) don't fit coding workloads | Spike in P1 week 1; CodeBuild for heavy builds; split long work across sessions via Temporal |
+| AgentCore features in preview or changing | Abstract behind interfaces; check docs each phase; per‑pillar override to our own provider |
+| OSS flavor drifts from AgentCore behaviour | Shared conformance suite in CI for both flavors from P3 |
+| Community Edition arrives later (P3) | Publish the open source repo, interfaces and packs early; runnable OSS flavor in P3 |
+| Cost of AgentCore + Bedrock at scale | Cost tags and budgets from P1; model routing to cheaper tiers; prompt caching |
+
+## 7. Open decisions
+1. ~~**AgentCore region**~~ → **Decided:** us-east-1 for the first deployment and the P1 spike; other regions via pre‑flight checks.
+2. ~~**Retrieval store**~~ → **Decided:** Amazon S3 Vectors for the AgentCore flavor (pgvector in `local`/`oss`). Check its query latency, index limits and region availability in the P1 spike.
+3. **Control plane compute:** stay on EKS (one Helm chart for both flavors; recommended) or ECS Fargate for the AgentCore flavor.
+4. ~~**Anthropic API fallback**~~ → **Decided:** off by default (Bedrock only); the operator can turn it on.

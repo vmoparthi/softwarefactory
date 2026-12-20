@@ -1,0 +1,83 @@
+# Design Review #1: Gaps and Inconsistencies (2026-12-19)
+
+> Scope: [01](01-architecture.md) · [02](02-platform-capabilities.md) · [03](03-aws-deployment-and-distribution.md) · [04](04-platform-core.md) · [ADR-0001](../adr/0001-aws-hosting-marketplace-open-core.md) · [ADR-0002](../adr/0002-agentcore-first-provider-flavors.md)
+>
+> **Later update:** [ADR-0005](../adr/0005-python-core-language.md) (Python) and [ADR-0006](../adr/0006-community-first-fully-open-source.md) (Community first, fully open source) change editions, flavors and roadmap. B16 (pricing/licence enforcement) is now about the later commercial model only.
+>
+> **Status update (same day):** A1–A6 and B1–B5 are **resolved** (section D); B6–B10 are **designed** (section E). B11–B22 remain open.
+>
+> Priority: **P0** = fix in the design before P1 build starts · **P1** = design during the P1 build · **P2** = before Marketplace launch · **Later** = backlog
+
+## A. Inconsistencies between docs
+
+| # | Issue | Where | Fix | Resolution |
+|---|---|---|---|---|
+| A1 | Four separate roadmaps that disagree (01 P1 = "local Docker sandbox"; 04 P1 = AgentCore Runtime; 02 says self‑hosted in P1) | 01 §11, 02 §6, 03 §7, 04 §5 | Keep **one** roadmap doc (`roadmap.md`); others link to it | ✅ [roadmap.md](roadmap.md) created; other docs link to it |
+| A2 | Edition table implies Community is usable from day one, but ADR‑0002 moves it to P3 | 03 §2 | Add an "available from" row | ✅ "Available from" row added to 03 §2 |
+| A3 | Starter profile uses Aurora Serverless v2; the agreed default is RDS PostgreSQL for Starter, Aurora for Standard/Enterprise, standard Postgres 15+ only in code | 03 §4 | Update sizing table and service table | ✅ 03 sizing/service tables updated; [ADR-0003](../adr/0003-single-postgres-database.md) |
+| A4 | 01 tech stack still says "Docker locally" sandboxes and generic runner pods | 01 §5, §9 | Point to 04 provider map | ✅ 01 §5 and §9 point to the 04 provider map |
+| A5 | 02 capability IDs (F1…X) aren't mapped to the 12 Core pillars in 04; two overlapping taxonomies | 02 vs 04 | Add a pillar column to 02 or merge the overlapping sections into 04 | ✅ Mapping table added to 02 (before §3) |
+| A6 | Agreed in discussion but not written down: Human Feedback Loop, Evaluation moved to Trust plus expanded evals, "why one Postgres" | 04 | Write them into 04 (+ ADR‑0003 for the database) | ✅ 04 §3.10 (Evaluation, moved to Trust), §3.13 (Feedback Loop); ADR-0003 |
+
+## B. Gaps in the design
+
+### P0: decide before building
+
+| # | Gap | Why it matters | Proposed direction |
+|---|---|---|---|
+| B1 | **No local / developer flavor.** AgentCore‑first means every developer and every CI run needs AWS | Slow development, costly CI, no contributor story, no way to run the conformance suite offline | Add a third flavor, **`local`**: Docker sandboxes, Temporal dev server, Postgres, fake model provider (recorded responses) plus optional real Bedrock/Anthropic. This becomes the base of the OSS flavor later |
+| B2 | **Only greenfield projects are designed.** "Any project" must include *existing* codebases | Most real customers start with existing repos | Add an **Onboarding pipeline**: connect repo → detect stack → pick or generate Stack Pack → build the code index → run a baseline of existing build and tests → draft an architecture summary → human confirms. Work Items then run against the existing code |
+| B3 | **AgentCore and Bedrock limits in the customer's account:** region availability, Bedrock model access and default quotas (tokens per minute), Runtime session limits | A fresh Marketplace install can fail or throttle on day one; regions without AgentCore can't be served | Pre‑flight check in the installer (regions, model access, quotas); documented quota increase steps; per‑pillar fallback to OSS providers; note that cross‑region inference may conflict with data‑residency needs |
+| B4 | **No threat model for the factory itself.** Agents can write code, change infrastructure and hold deploy rights: a high‑value target | Security is the main enterprise buying criterion | Write `06-security-threat-model.md`: prompt injection via repos/issues, malicious packs, sandbox escape, confused deputy through tools, approval spoofing, memory poisoning, secret exfiltration via model output, insider self‑approval through agents |
+| B5 | **Domain state machines and artifact schemas not defined.** Work Item, Stage and Gate states; what a "spec" or "design" artifact must contain | Agents, gates and UI can't agree without them; needed for the P1 skeleton | Write `domain-model.md` with state diagrams and JSON schemas for each stage's required outputs (Definition of Done) |
+
+### P1: design during the P1 build
+
+| # | Gap | Proposed direction |
+|---|---|---|
+| B6 | **Concurrency and conflicts:** parallel coder agents editing the same files; two Work Items on the same repo; two deploys to one environment | Planner assigns file/module ownership per task; merge agent + rebase loop; repo‑level work queue; environment **deploy locks** in Temporal |
+| B7 | **Reroute after deploy.** Reroute marks downstream artifacts stale, but what if they're already deployed? | Reroute past the Deploy stage creates a new Work Item (fix forward) or triggers rollback; never silently changes deployed state |
+| B8 | **Review fatigue.** Human approval at all 12 gates for every Work Item will become the bottleneck | Review‑packet quality (short summary first), batching of low‑risk gates, delegation, SLA metrics, and *measured* risk‑based relaxation once eval data supports it |
+| B9 | **Failure handling:** model outage, throttling, budget exhausted mid‑stage, agent stuck in loops, partial infra apply | Defined failure states per stage; pause‑and‑notify on budget; loop and stall detection; IaC apply always followed by state reconciliation; documented recovery playbooks |
+| B10 | **Monorepos and multi‑repo systems** (microservices across repos, shared libraries, cross‑repo changes) | Project can link multiple repos; Planner tasks carry a repo; coordinated PRs merged together |
+
+### P2: before Marketplace launch
+
+| # | Gap | Proposed direction |
+|---|---|---|
+| B11 | **Database migrations and data changes in the *built* apps:** schema changes, backfills, irreversible changes | Migration artifacts are a separate gated item: expand/contract pattern by default, dry run on a staging copy, explicit human approval for destructive changes, a rollback plan required |
+| B12 | **Application secrets and config for the built apps** (per environment), separate from factory secrets | Cloud Pack defines the app secret store (Secrets Manager, Key Vault, Secret Manager); agents create references, never values; humans or a vault set values |
+| B13 | **Upgrading the factory in customer accounts:** new Marketplace versions, schema migrations, in‑flight Temporal workflows, pack version pinning | Versioned upgrade path (N‑1 → N), Temporal workflow versioning, projects pin pack versions, upgrade pre‑checks and rollback |
+| B14 | **Supportability:** we can't see inside customer accounts | Support bundle export (redacted logs, config, versions), health dashboard, opt‑in diagnostics telemetry |
+| B15 | **Existing customer CI/CD:** many already have GitHub Actions, Jenkins, Argo CD | Decide the "integrate vs replace" rule: default to **integrate** (the factory triggers and reads their CI; Cloud Pack can deploy via their GitOps) |
+| B16 | **Pricing and metering definition:** what is counted, and how licence checks behave offline or when expired | Short pricing ADR; behaviour on expiry: read‑only, never break running production apps |
+| B17 | **Small teams and solo users:** two‑person rules and role separation can't work with one person | Policy profile "solo" with explicit self‑approval and audit marking; Enterprise guardrails can forbid it |
+
+### Later
+
+| # | Gap | Note |
+|---|---|---|
+| B18 | Project types beyond web/API: **mobile** (signing, store submission, device tests), **data/ML** (datasets, training, model registry), **UI/UX** design stage (wireframes, design systems) | New pipeline templates and Agent Packs |
+| B19 | Non‑functional requirements: performance, accessibility, i18n, cost targets as first‑class acceptance criteria | Requirements schema + test types |
+| B20 | Value metrics for buyers: time saved, lead time, cost per Work Item vs baseline | Needed for sales; built from Observability data |
+| B21 | Dogfooding: use the factory to build the factory once P2 works | Best source of eval data and credibility |
+| B22 | IP and licence of generated code; attribution; open source licence contamination | Licence scan exists; add policy and customer‑facing statement |
+
+## C. Recommended next steps
+1. Fix **A1–A6** (doc cleanup and the agreed but unwritten changes).
+2. Write the P0 designs: **B1** local flavor (fold into 04), **B2** onboarding pipeline, **B3** pre‑flight checks, **B4** threat model, **B5** domain model and artifact schemas.
+3. Then start the P1 spike: AgentCore Runtime with a coding agent against a sample repo, to validate B3 early.
+
+## D. Resolution of P0 gaps
+
+| # | Resolved in |
+|---|---|
+| B1 Local flavor | [04 §1–2](04-platform-core.md): `local` flavor added beside `agentcore` and `oss` |
+| B2 Existing codebases | [01 §3a](01-architecture.md): Onboarding pipeline + brownfield mode (also covers part of B15: integrate with existing CI/CD by default) |
+| B3 AWS limits in customer accounts | [03 §4](03-aws-deployment-and-distribution.md): installer pre‑flight checks |
+| B4 Factory threat model | [06-security-threat-model.md](06-security-threat-model.md) |
+| B5 States and artifact schemas | [07-domain-model.md](07-domain-model.md) (also covers B7: reroute after deploy) |
+
+## E. P1 gaps (B6–B10)
+
+Designed in [08-p1-gaps-design.md](08-p1-gaps-design.md): concurrency and conflicts, reroute after deploy, review fatigue, failure handling, monorepos and multi‑repo. Orchestration choice clarified in [ADR-0004](../adr/0004-orchestration-temporal-on-kubernetes.md) (Temporal on Kubernetes).
