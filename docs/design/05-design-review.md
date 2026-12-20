@@ -81,3 +81,10 @@
 ## E. P1 gaps (B6–B10)
 
 Designed in [08-p1-gaps-design.md](08-p1-gaps-design.md): concurrency and conflicts, reroute after deploy, review fatigue, failure handling, monorepos and multi‑repo. Orchestration choice clarified in [ADR-0004](../adr/0004-orchestration-temporal-on-kubernetes.md) (Temporal on Kubernetes).
+
+## F. Gaps found later
+
+| # | Gap | Status |
+|---|---|---|
+| B23 | How automatic sources (trackers, schedules, CVEs, alerts) become Work Items: triage, de‑duplication, limits, confirmation | ✅ Designed in [10-intake-and-triggers.md](10-intake-and-triggers.md) |
+| B24 | Any project without a matching Stack Pack | ✅ Generic fallback pack, [09 §6](09-stack-packs.md) |

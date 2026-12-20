@@ -31,6 +31,7 @@ idea ─► requirements ─► design ─► plan ─► code ─► test ─�
 | [Domain model](docs/design/07-domain-model.md) | Entities, state machines, artifact schemas |
 | [P1 gap designs](docs/design/08-p1-gaps-design.md) | Concurrency, review fatigue, failure handling, multi‑repo |
 | [Stack Packs](docs/design/09-stack-packs.md) | How stacks plug in; the first pack (Python/FastAPI) |
+| [Intake and triggers](docs/design/10-intake-and-triggers.md) | Where ideas come from; how events become Work Items |
 | [Roadmap](docs/design/roadmap.md) | Phases P0–P4 |
 | [Decisions (ADRs)](docs/adr/) | Why we chose what we chose |
 | [Spikes](docs/spikes/) | Experiments that test risky assumptions (first: AgentCore) |

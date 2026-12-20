@@ -9,7 +9,9 @@
 | Entity | Key fields | Notes |
 |---|---|---|
 | **Org / Workspace / Project** | `id`, `name`, `policyRef`, `budgetRef`; Project: `repos[]`, `stackPack@ver`, `cloudPacks[]@ver`, `environments[]`, `mode: greenfield \| brownfield`, `onboardingStatus` | Pack versions are **pinned** per project |
-| **WorkItem** | `id`, `projectId`, `type` (new_project, feature, bug, hotfix, refactor, upgrade, migration, onboarding), `title`, `intent`, `requestedBy`, `priority`, `state`, `pipelineTemplate@ver` | The unit users create |
+| **IntakeEvent** | `id`, `source`, `type`, `subject`, `correlationKey`, `payloadRef` (untrusted), `receivedAt`, `state` (received, merged, triaged, parked, dropped, awaiting_confirmation, converted), `triage` (proposal), `workItemId?` | CloudEvents‑shaped; see [10](10-intake-and-triggers.md) |
+| **TriggerRule** | `id@ver`, `source`, `when`, `correlationKey`, `workItem` template, `confirm` (`human` \| `none`), `limits` | Policy‑as‑code |
+| **WorkItem** | `id`, `projectId`, `type` (new_project, feature, bug, hotfix, refactor, upgrade, migration, onboarding), `title`, `intent`, `requestedBy`, `priority`, `state`, `pipelineTemplate@ver`, `source` (person or trigger rule), `intakeEvents[]` | Created by a person or from Intake Events |
 | **PipelineRun** | `id`, `workItemId`, `template@ver`, `state`, `currentStages[]`, `attempt` | One per Work Item attempt; keeps its template version |
 | **StageRun** | `id`, `pipelineRunId`, `stage`, `state`, `attempt`, `rootCauseOf[]`, `inputs[]` (artifact refs), `outputs[]` | A new StageRun per rework or reroute attempt |
 | **AgentRun** | `id`, `stageRunId`, `agent@ver`, `model`, `sessionRef`, `contextManifestRef`, `onBehalfOf`, `state`, `cost`, `traceId` | One isolated session each |

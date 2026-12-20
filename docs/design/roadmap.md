@@ -17,7 +17,7 @@
 
 ## P0: Design (now)
 - Architecture, capabilities, AWS deployment, Platform Core ([01](01-architecture.md)–[04](04-platform-core.md))
-- Design review and gap register ([05](05-design-review.md)), threat model ([06](06-security-threat-model.md)), domain model ([07](07-domain-model.md)), P1 gap designs ([08](08-p1-gaps-design.md)), Stack Packs ([09](09-stack-packs.md))
+- Design review and gap register ([05](05-design-review.md)), threat model ([06](06-security-threat-model.md)), domain model ([07](07-domain-model.md)), P1 gap designs ([08](08-p1-gaps-design.md)), Stack Packs ([09](09-stack-packs.md)), intake and triggers ([10](10-intake-and-triggers.md))
 - ADR-0001 … ADR-0006
 
 ## P1: Walking skeleton (Python)
@@ -32,6 +32,7 @@
 **Delivery**
 - Stages: Requirements → Design → Implementation, with full gates
 - Human review via GitHub PRs
+- Intake: CLI/API and GitHub issue label / `/factory` command ([10](10-intake-and-triggers.md))
 - Stack Packs: `stack-python-fastapi` + the `stack-generic` fallback so any project can run ([09](09-stack-packs.md))
 - Artifact schemas (Pydantic) for those three stages
 
@@ -49,6 +50,7 @@
 - **Onboarding pipeline** for existing repos + brownfield mode
 - AWS Cloud Pack (ECS or Lambda); dev and staging; deploy and rollback; IaC plan gates; cross‑account STS; deploy locks
 - Concurrency handling: parallel coders, merge queue, component leases
+- Intake: correlation and de‑duplication, Triage agent, trigger rules with limits and confirmation; schedules, CVE feed, Jira
 
 **Platform Core**
 - Code Interpreter, Browser and CodeBuild tools

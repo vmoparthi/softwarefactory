@@ -251,7 +251,7 @@ change to the factory (prompt · agent version · model route · tool · procedu
 ### 3.12 Events & Integration
 - Every state change emits a platform event (list in 02 §5).
 - AgentCore flavor: **EventBridge** bus in the customer's account, so customers can add their own rules and targets. OSS: webhooks, plus NATS or Kafka optionally.
-- Inbound triggers: SCM webhooks, tracker updates, schedules, alerts, CVE feeds.
+- Inbound triggers: SCM webhooks, tracker updates, schedules, alerts, CVE feeds. How they become Work Items (correlation, triage, limits, confirmation): [10-intake-and-triggers.md](10-intake-and-triggers.md).
 - Marketplace integration: licence checks (License Manager) and usage records (Metering Service).
 
 ### 3.13 Human Feedback Loop (cross‑pillar)
