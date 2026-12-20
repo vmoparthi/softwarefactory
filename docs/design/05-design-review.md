@@ -47,7 +47,7 @@
 |---|---|---|
 | B11 | **Database migrations and data changes in the *built* apps:** schema changes, backfills, irreversible changes | Migration artifacts are a separate gated item: expand/contract pattern by default, dry run on a staging copy, explicit human approval for destructive changes, a rollback plan required |
 | B12 | **Application secrets and config for the built apps** (per environment), separate from factory secrets | Cloud Pack defines the app secret store (Secrets Manager, Key Vault, Secret Manager); agents create references, never values; humans or a vault set values |
-| B13 | **Upgrading the factory in customer accounts:** new Marketplace versions, schema migrations, in‑flight Temporal workflows, pack version pinning | Versioned upgrade path (N‑1 → N), Temporal workflow versioning, projects pin pack versions, upgrade pre‑checks and rollback |
+| B13 | **Upgrading the factory in customer accounts:** new Marketplace versions, schema migrations, in‑flight durable executions, pack version pinning | Versioned upgrade path (N‑1 → N), Temporal workflow versioning, projects pin pack versions, upgrade pre‑checks and rollback |
 | B14 | **Supportability:** we can't see inside customer accounts | Support bundle export (redacted logs, config, versions), health dashboard, opt‑in diagnostics telemetry |
 | B15 | **Existing customer CI/CD:** many already have GitHub Actions, Jenkins, Argo CD | Decide the "integrate vs replace" rule: default to **integrate** (the factory triggers and reads their CI; Cloud Pack can deploy via their GitOps) |
 | B16 | **Pricing and metering definition:** what is counted, and how licence checks behave offline or when expired | Short pricing ADR; behaviour on expiry: read‑only, never break running production apps |
@@ -80,7 +80,7 @@
 
 ## E. P1 gaps (B6–B10)
 
-Designed in [08-p1-gaps-design.md](08-p1-gaps-design.md): concurrency and conflicts, reroute after deploy, review fatigue, failure handling, monorepos and multi‑repo. Orchestration choice clarified in [ADR-0004](../adr/0004-orchestration-temporal-on-kubernetes.md) (Temporal on Kubernetes).
+Designed in [08-p1-gaps-design.md](08-p1-gaps-design.md): concurrency and conflicts, reroute after deploy, review fatigue, failure handling, monorepos and multi‑repo. Orchestration: [ADR-0007](../adr/0007-orchestration-lambda-durable-functions.md) (Lambda durable functions; replaced ADR-0004 Temporal).
 
 ## F. Gaps found later
 
@@ -88,3 +88,4 @@ Designed in [08-p1-gaps-design.md](08-p1-gaps-design.md): concurrency and confli
 |---|---|---|
 | B23 | How automatic sources (trackers, schedules, CVEs, alerts) become Work Items: triage, de‑duplication, limits, confirmation | ✅ Designed in [10-intake-and-triggers.md](10-intake-and-triggers.md) |
 | B24 | Any project without a matching Stack Pack | ✅ Generic fallback pack, [09 §6](09-stack-packs.md) |
+| B25 | How the four gates on one PR map to human approvals in GitHub; branch, merge and build flow | ✅ Designed in [11-code-to-build.md](11-code-to-build.md) |

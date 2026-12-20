@@ -212,5 +212,5 @@ derived: { memory_ids: [uuid], eval_case_ids: [uuid], rule_proposal_ids: [uuid] 
 
 ## 6. Versioning rules
 - Every artifact carries `schemaVersion`; schema changes are additive within a major version.
-- Pipeline templates, agent definitions, packs and policies are versioned; a running PipelineRun keeps the versions it started with (Temporal workflow versioning).
+- Pipeline templates, agent definitions, packs and policies are versioned; a running PipelineRun keeps the versions it started with (executions start on a published Lambda version/alias).
 - Upgrading a project's pinned pack version is itself a Work Item (type `upgrade`) and goes through gates.

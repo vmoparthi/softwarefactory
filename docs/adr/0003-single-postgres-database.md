@@ -1,13 +1,13 @@
 # ADR-0003: One PostgreSQL database; RDS or Aurora on AWS
 
-- **Status:** Accepted
+- **Status:** Accepted; updated by [ADR-0007](0007-orchestration-lambda-durable-functions.md): workflow state now lives in Lambda durable functions, not Postgres
 - **Date:** 2026-12-19
 - **Builds on:** [ADR-0001](0001-aws-hosting-marketplace-open-core.md), [ADR-0002](0002-agentcore-first-provider-flavors.md)
 
 ## Context
 Most factory state already lives outside a database: artifacts and code in **git**; reports, logs and the audit copy in **S3**; agent memory in **AgentCore Memory** (or Postgres in `local`/`oss`); traces in **CloudWatch/OTel**; events on **EventBridge**.
 
-Three kinds of state still need a transactional, queryable store:
+Three kinds of state still need (item 1 moved to Lambda durable functions by ADR‑0007; Postgres keeps items 2 and 3) a transactional, queryable store:
 1. **Temporal workflow state:** pipelines and gates waiting days for humans. Temporal supports PostgreSQL, MySQL, Cassandra and SQLite (dev only), but not DynamoDB.
 2. **Platform records:** orgs, projects, Work Items, runs, gate decisions, approvals, policies, agent registry. These need cross‑project queries (review inbox, analytics) and transactional approvals (no double approval, no lost decision).
 3. **The Feedback Ledger:** append‑only, queried in many ways.
@@ -38,4 +38,5 @@ Storage replicated 6 ways across 3 AZs with fast failover; Serverless v2 scaling
 ## Consequences
 - ✅ One code path across all flavors; simple operations; familiar to customer DBAs.
 - ⚠️ Postgres becomes the critical dependency: backups, PITR and DR runbooks are release requirements (P3).
-- ⚠️ Temporal and platform data share one cluster: use separate databases/schemas and connection pools; split later if load requires.
+- ~~Temporal and platform data share one cluster~~ (no longer applies after ADR‑0007).
+- ⚠️ Use separate schemas and connection pools (e.g. RDS Proxy for Lambda) for platform records and the Feedback Ledger.

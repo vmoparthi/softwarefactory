@@ -40,7 +40,7 @@ Conflicts happen at three levels.
 - **Concurrency limits:** max active Work Items per project and per repo, max agent runs per tenant. A fair scheduler stops one project starving others.
 
 ### 1.3 Deployments
-- **One deploy lock per environment.** It is held by the Deployment record (07 §2.4) and implemented as a Temporal workflow mutex backed by Postgres. Other deployments queue in order.
+- **One deploy lock per environment.** It is held by the Deployment record (07 §2.4) and implemented as a lease row in Postgres (conditional insert with expiry), taken and released in durable‑function steps. Other deployments queue in order.
 - **Freeze windows** per environment (e.g. no prod deploys on Friday evenings), set in policy.
 - **Promotion order** dev → staging → prod is enforced; a version can't skip an environment unless policy allows it.
 
@@ -89,7 +89,7 @@ Earned autonomy is now expressed through **gate modes** (`human_approval`, `huma
 
 ### 4.1 Principles
 1. **Every failure has a state, an owner and a notification.** Nothing fails silently (states in 07 §2).
-2. **Idempotent steps.** Every Temporal activity carries an idempotency key; tools that are not idempotent (deploy, IaC apply, PR creation) check current state before acting.
+2. **Idempotent steps.** Every durable‑function step carries an idempotency key; tools that are not idempotent (deploy, IaC apply, PR creation) check current state before acting.
 3. **Checkpoints in git.** Coder agents commit work‑in‑progress to their task branch at regular steps, so a crashed session resumes from the last commit, not from zero.
 4. **Pause, don't burn.** When the cause is outside the agent (outage, budget, quota), pause the run and notify rather than retrying forever.
 
@@ -107,8 +107,8 @@ Earned autonomy is now expressed through **gate modes** (`human_approval`, `huma
 | Partial IaC apply | Infra tool exit state | Stop; refresh state; produce a new plan showing the actual vs intended difference | Human review of the new plan (never auto‑apply after partial failure) |
 | Deploy verification fails | Health checks, smoke tests, SLO canary | **Automatic rollback** | Fix‑forward Work Item created |
 | SCM or tracker outage | Integration health | Queue writes; pause runs that need them | Resume and replay queued writes |
-| Control plane restart | — | Temporal resumes workflows from history | No action |
-| Postgres failover | Connection errors | Retries with backoff; Temporal waits | No action if within RTO |
+| Control plane restart | — | Durable executions resume from checkpoints | No action |
+| Postgres failover | Connection errors | Retries with backoff; durable step retries | No action if within RTO |
 
 ### 4.3 Runbooks
 Each row above has a runbook (P1: in docs; P3: linked from the Console's Health page and included in support bundles).

@@ -44,7 +44,7 @@ New pillars compared with the earlier docs: **Evaluation** (10) and **Events & I
 
 | # | Pillar | `agentcore` | `local` | `oss` |
 |---|---|---|---|---|
-| 1 | Orchestration | **Temporal** on EKS (Postgres persistence); AgentCore Runtime invoked from Temporal activities | Temporal dev server (Postgres container) | **Temporal** on Kubernetes (Postgres) |
+| 1 | Orchestration | **Lambda durable functions** (one durable execution per Work Item; callbacks for approvals); plain **Lambda** for short jobs | Same code under **SAM local** | To be chosen (Temporal on Kubernetes is a candidate) |
 | 2 | Isolated Runtime | **AgentCore Runtime** (session‑isolated microVMs); **AgentCore Code Interpreter & Browser**; **CodeBuild** for heavy builds | One **Docker container** per agent run (rootless, no host mounts, restricted network) | Kubernetes pods with **gVisor/Kata**; Firecracker later; BuildKit for image builds |
 | 3 | Models | **Amazon Bedrock** (Claude), cross‑region inference, prompt caching, **Bedrock Guardrails** | **Fake provider** (recorded responses, for tests) or real Bedrock / Anthropic API with the developer's own credentials | Anthropic API, Bedrock or other providers through our gateway; local models optional |
 | 4 | Tools | **AgentCore Gateway** (MCP endpoint, API/Lambda targets, tool search) | Our **MCP Gateway** (same as `oss`) | Our **MCP Gateway** service |
@@ -53,11 +53,11 @@ New pillars compared with the earlier docs: **Evaluation** (10) and **Events & I
 | 7 | Identity | Customer IdP (Okta/Entra) or **Cognito**; **AgentCore Identity** for agents + token vault; **STS / IAM** for cloud | Single dev user; tokens from env/file vault | **Keycloak** (or any OIDC IdP); token vault on **OpenBao / Vault**; OIDC federation |
 | 8 | Policy | **Cedar** (AgentCore Policy at the Gateway where available, else our Cedar engine) + **OPA** | Cedar + OPA (same policies) | Cedar + OPA |
 | 9 | Governance | Our Gate Engine + Feedback Ledger (Postgres); audit in **S3 Object Lock** + **CloudTrail** | Gate Engine + Ledger; audit to local MinIO | Gate Engine + Ledger; audit in WORM object store |
-| 10 | Evaluation | Our Eval service; AgentCore Evaluations where available; results in S3 | Eval service; results on disk; **runs in CI** | Eval service; results in Postgres/object store |
+| 10 | Evaluation | Eval runner as a **Lambda durable function**; scoring with **AgentCore Evaluations** (offline and online) + our deterministic checks; datasets and results in **S3**; dashboards in **CloudWatch** | Eval service; results on disk; **runs in CI** | Eval service; results in Postgres/object store |
 | 11 | Observability & Cost | **AgentCore Observability** → CloudWatch, OTel; cost tags + CUR + our meter | OTel → console / Jaeger | **OTel Collector** → Grafana / Tempo / Loki / Prometheus (Langfuse optional) |
 | 12 | Events & Integration | **EventBridge**; Marketplace Metering & License Manager | In‑process bus + webhooks | NATS or Kafka (optional); webhooks |
 
-**Database (all flavors):** one PostgreSQL 15+ holds platform records, the Feedback Ledger and Temporal state ([ADR-0003](../adr/0003-single-postgres-database.md)). Everything else lives in git, the object store or the Memory provider.
+**Database (all flavors):** one PostgreSQL 15+ holds platform records and the Feedback Ledger ([ADR-0003](../adr/0003-single-postgres-database.md)); workflow state lives in the orchestrator ([ADR-0007](../adr/0007-orchestration-lambda-durable-functions.md)). Everything else lives in git, the object store or the Memory provider.
 
 Same in every flavor: the Gate Engine, the Context Engine, pipeline definitions, Pack formats, the API, the Console and the CLI. **Everything users and Pack authors see is identical; only the providers underneath change.**
 
@@ -66,13 +66,13 @@ Same in every flavor: the Gate Engine, the Context Engine, pipeline definitions,
 ## 3. Pillar designs
 
 ### 3.1 Orchestration
-> Why Temporal (running on Kubernetes) and not a Kubernetes‑native workflow engine: [ADR-0004](../adr/0004-orchestration-temporal-on-kubernetes.md). Concurrency, deploy locks and failure handling: [08](08-p1-gaps-design.md).
+> Why Lambda durable functions (and not Temporal or Step Functions): [ADR-0007](../adr/0007-orchestration-lambda-durable-functions.md). Concurrency, deploy locks and failure handling: [08](08-p1-gaps-design.md).
 
 Two levels:
-- **Macro (pipeline):** a Temporal workflow per Pipeline Run; a child workflow per Stage. Gates are workflow steps; human approvals are Temporal *signals* that can wait for days. Rework loops, retries, timeouts and escalation live here.
-- **Micro (inside a stage):** the agent loop (Claude Agent SDK) running inside the Runtime: planning, tool calls, sub‑agents. For parallel coding, the Planner's task list becomes a Temporal fan‑out of child workflows, each starting its own Runtime session, then a merge step.
+- **Macro (pipeline):** one **durable execution** per Pipeline Run, written in Python; a child context per Stage. Gates are steps; human approvals are **callbacks** that can wait for days with no compute charge (resumed with `SendDurableExecutionCallbackSuccess`). Rework loops, retries, timeouts and escalation live here.
+- **Micro (inside a stage):** the agent loop (Claude Agent SDK) running inside the Runtime: planning, tool calls, sub‑agents. For parallel coding, the Planner's task list becomes a durable **map/parallel** fan‑out, each branch starting its own Runtime session, then a merge step.
 
-**AgentCore flavor:** a Temporal activity calls `InvokeAgentRuntime` with a session id per agent run. Long tasks run asynchronously; the activity heartbeats and waits for completion. The session id is stored on the `AgentRun` record for tracing and replay.
+**AgentCore flavor:** a step calls `InvokeAgentRuntime` asynchronously with a session id per agent run and a callback id; the run's completion handler resumes the durable execution. Handler code is deterministic (it is replayed on resume); all side effects happen inside steps. The session id is stored on the `AgentRun` record for tracing and replay.
 
 ### 3.2 Isolated Runtime
 | Requirement | Design |
@@ -82,7 +82,7 @@ Two levels:
 | Code execution | Inside the session, plus **AgentCore Code Interpreter** for throwaway analysis |
 | Web access (docs, UI tests) | **AgentCore Browser** tool, behind egress policy |
 | Heavy builds (Docker images, large compiles) | Delegated to **CodeBuild** (AgentCore flavor) or BuildKit jobs (OSS) by a Build tool; the agent never needs Docker‑in‑Docker |
-| Long work | Session limits respected by splitting work into tasks; Temporal resumes across sessions; workspace state lives in git, not in the sandbox |
+| Long work | Session limits respected by splitting work into tasks; the durable execution resumes across sessions; workspace state lives in git, not in the sandbox |
 | Network | Runtime in **VPC mode** with egress via allow‑listed endpoints (git host, package mirrors, Bedrock, Gateway) |
 | Credentials | None baked in; per‑run credentials from Identity (§3.7) |
 
@@ -237,10 +237,25 @@ change to the factory (prompt · agent version · model route · tool · procedu
 | **AI reviewer calibration** | At every gate, compare the AI reviewer's verdict with the human's. Track agreement; when it drops, retune the rubric or prompt. Disagreements become dataset cases |
 | **Triggers** | Any change listed above, new model versions, and a scheduled weekly run to catch drift |
 
+**On AWS (`agentcore` flavor)**
+
+| Part | AWS service |
+|---|---|
+| Eval dataset and results | **S3** (versioned); real cases exported from the Feedback Ledger in **PostgreSQL** |
+| Triggers | **EventBridge** (agent registry change events) + **EventBridge Scheduler** (weekly) |
+| Offline eval runner | **Lambda durable function**: map over cases, one agent run per case in **AgentCore Runtime**, then score |
+| Scoring | **AgentCore Evaluations** (built‑in and custom evaluators) + our deterministic checks; judge model on **Bedrock** |
+| Approval | Agent registry in **PostgreSQL** + human gate (org guardrail) |
+| Canary routing | The pipeline orchestrator picks the agent version per run |
+| Online evals | **AgentCore Evaluations** online configurations on live runs + **CloudWatch** metrics |
+| Dashboards, alerts, rollback | **CloudWatch** dashboards and alarms → EventBridge → registry rollback |
+
+Availability and limits of AgentCore Evaluations are checked in the spike (Q14).
+
 ### 3.11 Observability & Cost
 | Signal | Design |
 |---|---|
-| Traces | OpenTelemetry with GenAI semantic conventions; one trace per Work Item spanning API → Temporal → Runtime session → model calls → tool calls |
+| Traces | OpenTelemetry with GenAI semantic conventions; one trace per Work Item spanning API → durable execution → Runtime session → model calls → tool calls |
 | Agent run replay | Full timeline: context manifest, model turns, tool calls, outputs |
 | Metrics | Stage lead time, gate first‑pass rate, human wait time, rework loops, token usage, cache hit rate, tool error rate, DORA metrics |
 | Logs | Structured, secrets redacted |
@@ -370,7 +385,7 @@ Phases are in the single roadmap: [roadmap.md](roadmap.md). In short: `local` + 
 ## 6. Risks
 | Risk | Mitigation |
 |---|---|
-| AgentCore limits (session length, image size, quotas, regions) don't fit coding workloads | Spike in P1 week 1; CodeBuild for heavy builds; split long work across sessions via Temporal |
+| AgentCore limits (session length, image size, quotas, regions) don't fit coding workloads | Spike in P1 week 1; CodeBuild for heavy builds; split long work across sessions via the durable orchestrator |
 | AgentCore features in preview or changing | Abstract behind interfaces; check docs each phase; per‑pillar override to our own provider |
 | OSS flavor drifts from AgentCore behaviour | Shared conformance suite in CI for both flavors from P3 |
 | Community Edition arrives later (P3) | Publish the open source repo, interfaces and packs early; runnable OSS flavor in P3 |
