@@ -41,7 +41,7 @@
 
 **Open source setup:** public repo, Apache‑2.0, CONTRIBUTING, DCO, security policy, CI.
 
-**Spike in week 1:** AgentCore Runtime running a coding agent against a sample repo; check session limits, image size, quotas, regions and S3 Vectors (gap B3).
+**Spike in week 1:** AgentCore Runtime running a coding agent against a sample repo; check session limits, image size, quotas, egress control, Gateway/Cedar, Memory isolation and S3 Vectors (gap B3). Plan: [spike-01-agentcore.md](../spikes/spike-01-agentcore.md).
 
 ## P2: Full SDLC + enterprise foundations on AWS → Community public beta
 **Delivery**

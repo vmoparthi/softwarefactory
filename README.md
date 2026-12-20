@@ -33,6 +33,7 @@ idea ─► requirements ─► design ─► plan ─► code ─► test ─�
 | [Stack Packs](docs/design/09-stack-packs.md) | How stacks plug in; the first pack (Python/FastAPI) |
 | [Roadmap](docs/design/roadmap.md) | Phases P0–P4 |
 | [Decisions (ADRs)](docs/adr/) | Why we chose what we chose |
+| [Spikes](docs/spikes/) | Experiments that test risky assumptions (first: AgentCore) |
 
 ## Licence
 [Apache License 2.0](LICENSE)
