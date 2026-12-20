@@ -8,13 +8,13 @@
 The design recommended a TypeScript monorepo, but that was never confirmed. The project is now **open source first** ([ADR-0006](0006-community-first-fully-open-source.md)), and its contributors and users are mostly platform, DevOps and AI engineers, groups where Python is the most common language. The components we depend on all have first‑class Python SDKs.
 
 ## Decision
-**Python 3.12+** for all backend code: API, Temporal workflows and workers, agents, Platform Core providers, Gate Engine, Context Engine, CLI, Pack SDK.
+**Python 3.12+** for all backend code: API, durable‑function pipelines and Lambda handlers, agents, Platform Core providers, Gate Engine, Context Engine, CLI, Pack SDK.
 
 | Area | Choice |
 |---|---|
 | Packaging / monorepo | **uv** workspaces |
 | API | **FastAPI** + **Pydantic v2** (Pydantic models also generate the JSON Schemas for artifacts, 07) |
-| Workflows | **Temporal Python SDK** |
+| Workflows | **AWS Lambda durable execution SDK (Python)** ([ADR-0007](0007-orchestration-lambda-durable-functions.md)) |
 | Agents | **Claude Agent SDK (Python)** |
 | AWS / AgentCore | boto3 and the AgentCore Python SDK, **only inside `agentcore` providers** |
 | MCP tools and gateway | Official **MCP Python SDK** |
@@ -30,5 +30,5 @@ Provider interfaces (04 §4) are Python `Protocol` classes; the conformance suit
 - ✅ Matches the open source audience; AgentCore Runtime agents are naturally Python containers.
 - ✅ One language for agents and platform; Pydantic gives typed schemas.
 - ⚠️ Two languages overall (Python backend, TypeScript console).
-- ⚠️ Temporal workflow code must stay deterministic; enforce with lint rules and tests.
+- ⚠️ Durable‑function handler code must stay deterministic; enforce with lint rules and tests.
 - ⚠️ Strict typing must be enforced in CI to keep large‑codebase safety.

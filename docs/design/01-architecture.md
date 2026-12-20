@@ -1,6 +1,6 @@
 # Software Factory — Architecture Design (v0.1 draft)
 
-> See also: [02-platform-capabilities.md](02-platform-capabilities.md) (platform capability map) · [03-aws-deployment-and-distribution.md](03-aws-deployment-and-distribution.md) (AWS hosting, Marketplace, open source) · [04-platform-core.md](04-platform-core.md) (Platform Core pillars, AgentCore and open source flavors) · [ADR-0001](../adr/0001-aws-hosting-marketplace-open-core.md) · [ADR-0002](../adr/0002-agentcore-first-provider-flavors.md) · [ADR-0003](../adr/0003-single-postgres-database.md) · [05 review](05-design-review.md) · [06 threat model](06-security-threat-model.md) · [07 domain model](07-domain-model.md) · [08 P1 gap designs](08-p1-gaps-design.md) · [09 Stack Packs](09-stack-packs.md) · [10 Intake and triggers](10-intake-and-triggers.md) · [ADR-0004](../adr/0004-orchestration-temporal-on-kubernetes.md) · [ADR-0005](../adr/0005-python-core-language.md) · [ADR-0006](../adr/0006-community-first-fully-open-source.md) · [roadmap](roadmap.md)
+> See also: [02-platform-capabilities.md](02-platform-capabilities.md) (platform capability map) · [03-aws-deployment-and-distribution.md](03-aws-deployment-and-distribution.md) (AWS hosting, Marketplace, open source) · [04-platform-core.md](04-platform-core.md) (Platform Core pillars, AgentCore and open source flavors) · [ADR-0001](../adr/0001-aws-hosting-marketplace-open-core.md) · [ADR-0002](../adr/0002-agentcore-first-provider-flavors.md) · [ADR-0003](../adr/0003-single-postgres-database.md) · [05 review](05-design-review.md) · [06 threat model](06-security-threat-model.md) · [07 domain model](07-domain-model.md) · [08 P1 gap designs](08-p1-gaps-design.md) · [09 Stack Packs](09-stack-packs.md) · [10 Intake and triggers](10-intake-and-triggers.md) · [11 Code to build](11-code-to-build.md) · [ADR-0004](../adr/0004-orchestration-temporal-on-kubernetes.md) · [ADR-0005](../adr/0005-python-core-language.md) · [ADR-0006](../adr/0006-community-first-fully-open-source.md) · [roadmap](roadmap.md)
 
 ## 1. Vision
 
@@ -188,6 +188,9 @@ gates:
     sample_for_audit: 10%
 ```
 
+### Gates on a pull request
+Stages 5–8 (Implementation, Testing, Security, Code Review) share one pull request. By default their human approvals are **grouped into one GitHub approval**, requested once the automatic checks pass, with extra approvers only where policy requires them. Details: [11 §6](11-code-to-build.md).
+
 ### Rework loop
 Findings are turned into a structured task for the stage agent. After `max_rework_loops` failed attempts, the gate escalates to a human instead of looping forever.
 
@@ -243,8 +246,47 @@ flowchart TB
   Orch --> Audit
 ```
 
+### On AWS: services by layer (Community edition, `agentcore` flavor)
+
+| Layer | AWS services |
+|---|---|
+| **Intake** | GitHub Issues (label `factory`, `/factory`) → **API Gateway + Lambda** (verify webhook) → **EventBridge** ([10](10-intake-and-triggers.md)) |
+| **Orchestrator** | **Lambda durable functions**: one durable execution per Work Item; callbacks for approvals ([ADR-0007](../adr/0007-orchestration-lambda-durable-functions.md)) |
+| **Each stage** | **Context Engine** (Lambda + **S3 Vectors** + Git + Memory) → **AgentCore Runtime** running a Claude agent on **Bedrock** → tools through **AgentCore Gateway + Policy (Cedar) + Identity** |
+| **Gate** | **CodeBuild** checks → AI reviewer (separate Claude agent) → person approves in the **GitHub PR**; the review webhook resumes the durable execution ([11](11-code-to-build.md)) |
+| **Memory, records, observability** | **AgentCore Memory** (task episodes, facts, approved rules, feedback); **RDS/Aurora PostgreSQL** (records, Feedback Ledger) + **S3** (artifacts, audit with Object Lock); **CloudWatch** (traces, cost) |
+| **Evals** (beside the pipeline) | Datasets in **S3**; runner as a **Lambda durable function**; scoring with **AgentCore Evaluations**; canary by the orchestrator; online evals + **CloudWatch** alarms → promote or roll back ([04 §3.10](04-platform-core.md)) |
+| **After merge** | **CodeBuild** (image, SBOM, signing with **KMS**) → **ECR** (store and scan) → Deploy through a Cloud Pack |
+
+```mermaid
+flowchart TB
+  GH[GitHub Issues] --> APIGW[API Gateway + Lambda] --> EB[EventBridge]
+  EB --> LDF[Lambda durable functions<br/>orchestrator]
+  subgraph Stage[Each stage]
+    CE[Context Engine<br/>S3 Vectors + Git + Memory] --> RT[AgentCore Runtime<br/>Claude on Bedrock]
+    RT --> GW[AgentCore Gateway<br/>Policy + Identity]
+  end
+  LDF --> Stage
+  subgraph Gate[Gate]
+    CB[CodeBuild checks] --> AIR[AI reviewer] --> HUM[Person approves<br/>GitHub PR]
+  end
+  Stage --> Gate
+  HUM -- review webhook → callback --> LDF
+  Gate --> MEM[AgentCore Memory]
+  Gate --> PG[(PostgreSQL + S3)]
+  LDF --> CW[CloudWatch]
+  LDF -- after merge --> BLD[CodeBuild → ECR] --> DEP[Deploy]
+  subgraph Evals[Evals - beside the pipeline]
+    DS[(Datasets in S3)] --> ER[Eval runner<br/>durable function] --> ACE[AgentCore Evaluations]
+    ACE --> REG[Agent registry<br/>approve / canary / roll back]
+  end
+  PG -. human decisions become eval cases .-> DS
+  REG -. agent versions .-> LDF
+  CW -. online metrics .-> ACE
+```
+
 ### Components
-- **Orchestrator:** a durable workflow engine (recommended: **Temporal**). Each Pipeline Run is a workflow; each Stage is a child workflow; human gates are *signals* that can wait for days. Gives retries, timeouts, resume and versioning for free.
+- **Orchestrator:** **AWS Lambda durable functions** ([ADR-0007](../adr/0007-orchestration-lambda-durable-functions.md)). Each Pipeline Run is one durable execution written in Python; each Stage is a child context; human gates are *callbacks* that can wait for days with no compute charge. Gives checkpoints, retries, timeouts and resume.
 - **Agent Runner:** starts agents (**Claude Agent SDK**) inside a fresh isolated session per task (AgentCore Runtime session, or a Docker/k8s sandbox in the `local`/`oss` flavors), with:
   - a role prompt (from the stage) plus context (from the Stack Pack and earlier artifacts)
   - a per‑stage **tool allow‑list** (e.g. the Coder cannot touch cloud credentials; only Infra and Release can)
@@ -311,8 +353,8 @@ Initial pack set (proposed): Stacks: Node/TS API, Python API, React SPA. Clouds:
 
 | Area | Choice | Why |
 |---|---|---|
-| Core language | **Python 3.12+** (uv workspaces; FastAPI, Pydantic, Temporal Python SDK, Claude Agent SDK); **TypeScript/React for the Console only** | [ADR-0005](../adr/0005-python-core-language.md) |
-| Workflows | **Temporal** | Durable, long‑running human waits, retries |
+| Core language | **Python 3.12+** (uv workspaces; FastAPI, Pydantic, Lambda durable execution SDK, Claude Agent SDK); **TypeScript/React for the Console only** | [ADR-0005](../adr/0005-python-core-language.md) |
+| Workflows | **Lambda durable functions** | Durable, long‑running human waits, retries; serverless |
 | Agents | **Claude Agent SDK** + MCP tools | Built for tool‑using, multi‑step coding agents |
 | Policy | **Cedar** (runtime authorisation) + **OPA / Rego** (gates, IaC) | See [04 §3.8](04-platform-core.md) |
 | IaC | **OpenTofu/Terraform** first, Pulumi optional | Widest multi‑cloud coverage |
@@ -328,7 +370,7 @@ softwarefactory/                 # public GitHub repo, Apache-2.0
   pyproject.toml                 # uv workspace root
   services/
     api/                         # FastAPI: public API
-    worker/                      # Temporal workflows + activities (orchestrator, agent launcher)
+    orchestrator/                # Lambda durable functions (pipeline, gates, intake) + short Lambda handlers
     gateway/                     # MCP Tool Gateway (used by local/oss; agentcore uses AgentCore Gateway)
   cli/                           # `sf` CLI (Typer)
   console/                       # React + TypeScript web UI

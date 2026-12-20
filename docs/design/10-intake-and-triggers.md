@@ -3,7 +3,7 @@
 > How ideas and events become Work Items. Related: [01 stages](01-architecture.md) · [04 §3.12 Events](04-platform-core.md) · [06 threat model](06-security-threat-model.md) · [07 domain model](07-domain-model.md) · [roadmap](roadmap.md)
 
 ## 1. Principles
-1. **Event‑driven at the edges, workflow‑driven inside.** Events start or feed work; a Temporal workflow carries each Work Item from stage to stage.
+1. **Event‑driven at the edges, workflow‑driven inside.** Events start or feed work; a durable execution (Lambda durable functions) carries each Work Item from stage to stage.
 2. **Every source becomes the same thing:** a normalised **Intake Event**, then (maybe) a **Work Item**.
 3. **Noise never reaches the pipeline.** Duplicates are merged, low‑value events are dropped or parked, and every source has rate and budget limits.
 4. **Automatic doesn't mean unreviewed.** By default, a person confirms any Work Item created from an automatic source before work starts.
@@ -95,7 +95,7 @@ triggers:
 - Org guardrails can forbid automatic sources for some projects entirely.
 
 ## 5. Running Work Items also receive events
-Events don't only create work; they also **feed** work already in progress. These are delivered to the waiting Temporal workflow as **signals**:
+Events don't only create work; they also **feed** work already in progress. These are delivered to the waiting durable execution as **callbacks**:
 
 | Event | Delivered to |
 |---|---|
@@ -112,10 +112,10 @@ Events don't only create work; they also **feed** work already in progress. Thes
 | Webhook receiver | API endpoint on the factory API (behind ALB + WAF) | Factory API | Factory API |
 | Event bus | **EventBridge** (custom bus per installation) | In‑process bus | NATS/Kafka optional |
 | Schedules | **EventBridge Scheduler** | cron in the worker | Kubernetes CronJob |
-| Correlation, triage, policy | Temporal workflow per correlation key (an "intake workflow") | Same | Same |
+| Correlation, triage, policy | Durable execution per correlation key (an "intake workflow"), lease in Postgres | Same under SAM local | Flavor's orchestrator |
 | Storage | Intake Events in Postgres; raw payloads in S3 | Postgres + local disk | Postgres + object store |
 
-Because the intake workflow is keyed by correlation key, Temporal naturally ensures that events with the same key are processed one at a time. This makes de‑duplication reliable.
+Because the intake workflow is keyed by correlation key (one lease per key), the factory ensures that events with the same key are processed one at a time. This makes de‑duplication reliable.
 
 ## 7. Security
 - Signature verification and sender allow‑lists on every webhook; replay protection (timestamp + event id).

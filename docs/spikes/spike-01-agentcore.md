@@ -19,7 +19,7 @@ Sources: AgentCore quotas page, AgentCore pricing page, S3 Vectors limitations p
 | Runtime session length | Up to **8 hours** (microVMs); configurable | Enough for most stage runs; longer work splits across sessions (design already assumes this) |
 | Idle timeout | **15 min** default, configurable up to 8 h | Agents waiting on slow tools must keep the session active, or we raise it |
 | Sync request timeout | **15 min**; streaming up to 60 min | Long agent runs must use **async invocation** |
-| Async jobs | Up to **8 hours** (microVMs) | Matches our Temporal "start and poll/heartbeat" design |
+| Async jobs | Up to **8 hours** (microVMs) | Matches our "start async, resume by callback" design |
 | Container image | **2 GB** (platform V1) / **10 GB** (V2), compressed | Stack Pack runtime images must stay under this; V2 gives room |
 | CPU / memory | **2 vCPU / 8 GB** default, up to **8 vCPU / 32 GB** (V2) | Enough for lint/type‑check/test of typical services |
 | Payload | 100 MB | Fine |
@@ -49,13 +49,15 @@ Sources: AgentCore quotas page, AgentCore pricing page, S3 Vectors limitations p
 | Q10 | Can we attribute cost per agent run (runtime + model tokens)? | Cost per run reported within ±10% of the bill |
 | Q11 | What are the **Bedrock** quotas and model access in a fresh account for the Claude models we route to? | Known numbers; quota requests filed if too low for 10 concurrent runs |
 | Q12 | Can heavy builds (container image) be handed to **CodeBuild** as a tool? | Image built and pushed to ECR from an agent tool call |
+| Q13 | Do **Lambda durable functions** work as our orchestrator in us-east-1 ([ADR-0007](../adr/0007-orchestration-lambda-durable-functions.md))? Callback waits of several days, resume from a GitHub review webhook, map fan‑out, version pinning for in‑flight runs | A callback waits ≥ 3 days and resumes; a deploy of new code doesn't break a running execution; ops/storage per Work Item well under 30,000 / 100 MB |
+| Q14 | Is **AgentCore Evaluations** (offline and online) available and usable for our evals? | One custom evaluator scores 20 recorded agent runs; one online config scores live runs |
 
 ## 4. Setup (day 1 morning)
 - **AWS account:** a separate sandbox account (not production), us-east-1, with an AWS Budget alert at USD 200 and USD 500.
 - **Model access:** enable the Claude models on Bedrock; record default quotas (Q11).
 - **GitHub:** a throwaway sample repo `sf-spike-sample` (small FastAPI service with tests), plus a GitHub App or fine‑grained token scoped to that repo only.
 - **Local:** Python 3.12, uv, Docker (arm64 builds), AWS CLI, the AgentCore Python SDK / starter toolkit.
-- **No EKS, RDS or Temporal cluster needed:** orchestration in the spike is a simple Python script (Temporal dev server optional on day 4).
+- **No EKS, RDS or Temporal cluster needed:** orchestration in the spike is a small Lambda durable function (or a Python script).
 
 ## 5. Experiments and day plan
 
@@ -68,7 +70,7 @@ Sources: AgentCore quotas page, AgentCore pricing page, S3 Vectors limitations p
 | **3** | **E5 Egress control:** try VPC mode / network configuration; attempt allowed and disallowed hosts. If not possible, document the gap and the fallback | Q4 |
 | 3 | **E6 Gateway + Cedar:** expose `git_push` and `create_pr` tools through AgentCore Gateway; add a Cedar policy denying pushes to `main`; verify allow/deny and logging | Q6 |
 | 3 | **E7 Identity:** store the GitHub credential in AgentCore Identity; tools use it; scan session env, filesystem and traces for the token | Q7 |
-| **4** | **E8 Long runs:** async invocation of a 45‑min task with heartbeats; kill the session mid‑run and resume from the last git checkpoint (optionally driven by a Temporal dev‑server workflow) | Q3 |
+| **4** | **E8 Long runs:** async invocation of a 45‑min task with heartbeats; kill the session mid‑run and resume from the last git checkpoint driven by a Lambda durable function that waits on a callback | Q3, Q13 |
 | 4 | **E9 Memory:** one memory resource, two tenant namespaces; write events, run long‑term extraction, try cross‑tenant retrieval | Q8 |
 | 4 | **E10 S3 Vectors:** embed the sample repo plus a larger open source repo (~50k chunks) with a Bedrock embedding model; measure p50/p95 query latency with metadata filters | Q9 |
 | **5** | **E11 CodeBuild tool:** agent triggers an image build via a Gateway tool; result pushed to ECR | Q12 |

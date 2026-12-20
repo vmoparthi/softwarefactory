@@ -55,7 +55,7 @@ flowchart TB
         subgraph CP[Control plane node group]
           API[Factory API]
           Console[Console]
-          Orch[Temporal server + factory workers]
+          Orch[Factory API workers]
           Gate[Gate engine + OPA]
         end
         subgraph RP[Runner pool - isolated nodes]
@@ -63,7 +63,8 @@ flowchart TB
           SB[Sandboxes - one per agent run]
         end
       end
-      Aurora[(PostgreSQL - RDS or Aurora - factory + Temporal)]
+      Aurora[(PostgreSQL - RDS or Aurora - factory records)]
+      LDF[Lambda durable functions - orchestrator]
     end
     S3[(S3 - artifacts, logs, review packets)]
     ECR[(ECR - factory + sandbox images)]
@@ -95,8 +96,8 @@ flowchart TB
 |---|---|---|
 | Compute (control plane) | **Amazon EKS** | Portable: the same Helm chart serves Community users on any Kubernetes |
 | Agent sandboxes | **AgentCore Runtime** sessions (AgentCore flavor, P1+). The EKS node group with gVisor/Kata (or EKS on Fargate) is the `oss` flavor (P3) | See §5 and [04 §3.2](04-platform-core.md) |
-| Database | **One PostgreSQL 15+** ([ADR-0003](../adr/0003-single-postgres-database.md)): RDS PostgreSQL (Starter), Aurora PostgreSQL (Standard/Enterprise), or the customer's own | Factory records, Feedback Ledger, Temporal persistence. Code uses standard Postgres only |
-| Workflows | **Temporal** self‑hosted on EKS (option: Temporal Cloud) | |
+| Database | **One PostgreSQL 15+** ([ADR-0003](../adr/0003-single-postgres-database.md)): RDS PostgreSQL (Starter), Aurora PostgreSQL (Standard/Enterprise), or the customer's own | Factory records, Feedback Ledger. Code uses standard Postgres only |
+| Workflows | **Lambda durable functions** (orchestrator) + plain **Lambda** for short jobs | Serverless; no charge while waiting for approvals ([ADR-0007](../adr/0007-orchestration-lambda-durable-functions.md)) |
 | Artifacts | **S3** (with versioning and Object Lock for audit) | |
 | Images | **ECR** | Factory images and Stack Pack sandbox images |
 | Secrets | **Secrets Manager + KMS** | Customer‑managed keys supported |
@@ -140,7 +141,7 @@ Results are shown in the Console's **Health** page and included in support bundl
 
 > In the AgentCore flavor, each agent run is an **AgentCore Runtime session** (see 04 §3.2); steps 2–5 below describe the **open source flavor** on EKS. Runner pools for deploy stages still apply in both flavors.
 
-1. The orchestrator queues an `AgentRun` task on a Temporal task queue.
+1. The orchestrator queues an `AgentRun` task (in the `oss` flavor, on that flavor's orchestrator queue).
 2. A runner in the **runner pool** picks it up and starts a **fresh sandbox pod** from the Stack Pack image in ECR.
 3. The agent loop (Claude Agent SDK) runs **inside the sandbox**. Reasoning calls go to **Bedrock**; tool calls (MCP) run in the sandbox.
 4. Guardrails:
@@ -187,4 +188,5 @@ See the single roadmap: [roadmap.md](roadmap.md).
 ## 8. Open decisions
 1. ~~**Licence**~~ → **Decided:** Apache‑2.0 (most adoption; cloud vendors may host it commercially, accepted).
 2. **Commercial model** (after Community traction): Marketplace listing with support, SaaS, support contracts.
-3. **Temporal:** always self‑hosted in the customer account, or offer Temporal Cloud as an option.
+3. ~~**Temporal**~~ → **Decided:** Lambda durable functions ([ADR-0007](../adr/0007-orchestration-lambda-durable-functions.md)).
+4. **Control plane compute:** with Temporal gone, EKS mainly hosts the API and Console. Move to Lambda + API Gateway or ECS Fargate? (separate ADR)

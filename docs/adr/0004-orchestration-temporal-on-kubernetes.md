@@ -1,6 +1,6 @@
 # ADR-0004: Orchestration: Temporal, running on Kubernetes (not a Kubernetes-native workflow engine)
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR-0007](0007-orchestration-lambda-durable-functions.md) (Lambda durable functions). Kept for history; Temporal remains a candidate for the non‑AWS `oss` flavor.
 - **Date:** 2026-12-19
 - **Builds on:** [ADR-0002](0002-agentcore-first-provider-flavors.md), [ADR-0003](0003-single-postgres-database.md)
 
