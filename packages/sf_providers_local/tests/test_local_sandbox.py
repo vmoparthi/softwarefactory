@@ -59,11 +59,12 @@ kinds = {line.split()[2] for line in open('/proc/mounts')}
 assert not kinds & {'virtiofs', 'fuse.sshfs', '9p', 'fuse.grpcfuse', 'fakeowner'}
 """,
     "disk": """
-import pytest
+import os, pytest
 with pytest.raises(OSError):
     with open('/tmp/big', 'wb') as file:
         for _ in range(600):
             file.write(bytes(1024 * 1024))
+os.remove('/tmp/big')  # pytest needs room for its report
 """,
     "processes": """
 import subprocess, pytest

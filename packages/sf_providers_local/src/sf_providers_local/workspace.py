@@ -407,7 +407,8 @@ def _check_tests(run: SandboxRun, names: list[str], timeout: float) -> CheckResu
     for case in cases or []:
         if case.outcome != "passed":
             key = f"tests:{'skipped:' if case.outcome == 'skipped' else ''}{case.test}"
-            problems.setdefault(key, Finding(key=key, message=case.message, location=case.test))
+            message = case.message[:2000]  # the tested code decides how long it is
+            problems.setdefault(key, Finding(key=key, message=message, location=case.test))
     if run.exit_code and not problems:
         message = f"pytest failed:\n{run.output[-2000:]}"
         problems["exit"] = Finding(key=f"tests:pytest-exit-{run.exit_code}", message=message)
