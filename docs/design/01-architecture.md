@@ -409,8 +409,7 @@ softwarefactory/                 # public GitHub repo, Apache-2.0
   policies/  cedar/…  gates/…  infrastructure/…
   deploy/
     compose/                     # local flavor
-    aws/cloudformation/          # AWS quick-start + pre-flight checks
-    aws/terraform/
+    aws/                         # CDK app (Python); also makes the quick-start
   docs/  design/…  adr/…
 ```
 

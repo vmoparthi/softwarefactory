@@ -19,7 +19,7 @@
 - Architecture, capabilities, AWS deployment, Platform Core ([01](01-architecture.md)–[04](04-platform-core.md))
 - Design review and gap register ([05](05-design-review.md)), threat model ([06](06-security-threat-model.md)), domain model ([07](07-domain-model.md)), P1 gap designs ([08](08-p1-gaps-design.md)), Stack Packs ([09](09-stack-packs.md)), intake and triggers ([10](10-intake-and-triggers.md)), code to build ([11](11-code-to-build.md))
 - Solo users, database changes, app secrets ([12](12-solo-migrations-secrets.md)); scaling ([13](13-scaling.md))
-- ADR-0001 … ADR-0012
+- ADR-0001 … ADR-0013
 
 ## P1: Walking skeleton (Python)
 **Built so far:** the shared models, provider interfaces with a conformance suite, the Gate Engine, the stage agents with a **fake** model, the durable pipeline for Define → Design → Build, OpenTelemetry traces (optionally sent to AgentCore Observability), a Docker sandbox for generated tests, a connection to any Amazon Bedrock model, `sf demo`, `sf new` and `sf trace`. On a laptop, records are in SQLite and the pipeline runs on the AWS durable execution test runner. That needs no Docker or AWS account; SAM local and DynamoDB Local come with the `agentcore` flavor.
@@ -79,7 +79,7 @@
 - **Guardrails:** org policies lower levels can't weaken; RBAC
 
 **Install**
-- CloudFormation quick‑start + Terraform module with **pre‑flight checks**
+- CloudFormation quick‑start, made from our CDK app ([ADR-0013](../adr/0013-deploy-with-aws-cdk.md)), with **pre‑flight checks**
 - `docker compose` for `local`
 - Pack SDK; signed releases
 
