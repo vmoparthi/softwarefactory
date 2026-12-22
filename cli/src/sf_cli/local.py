@@ -7,6 +7,7 @@ from queue import Empty, Queue
 from typing import Any
 
 from aws_durable_execution_sdk_python_testing.runner import DurableFunctionTestRunner
+from opentelemetry.sdk.trace.export import SpanExporter
 from sf_agents import StageTeam
 from sf_core.enums import PolicyProfile
 from sf_core.gates import HumanResponse
@@ -43,6 +44,7 @@ class LocalFactory:
         policy: GatePolicy,
         sandbox: Sandbox,
         profile: PolicyProfile = PolicyProfile.SOLO,
+        remote_traces: SpanExporter | None = None,
     ) -> None:
         if not sandbox.isolated and not isinstance(models, FakeModel):
             raise ValueError("A real model needs a sandbox, because its code could do anything")
@@ -51,21 +53,27 @@ class LocalFactory:
         self.repo = folder / "project"
         self.desk = QueueDesk()
         workspace = LocalGitWorkspace(self.repo, sandbox)
-        tracing = create_tracer_provider(FileExporter(folder / TRACES))
+        self._tracing = create_tracer_provider(FileExporter(folder / TRACES), remote_traces)
         self.services = Services(
             records=self.store,
             ledger=self.store,
             artifacts=self.store,
             workspace=workspace,
-            team=StageTeam(models, workspace, tracing.get_tracer(SCOPE)),
+            team=StageTeam(models, workspace, self._tracing.get_tracer(SCOPE)),
             desk=self.desk,
             policy=policy,
             profile=profile,
-            tracer_provider=tracing,
+            tracer_provider=self._tracing,
         )
 
     def run(self, item: WorkItem, answer: Answer, timeout: int = 7 * 24 * 3600) -> WorkItem:
         """Run one Work Item to the end, asking `answer` each time a person is needed."""
+        try:
+            return self._run(item, answer, timeout)
+        finally:
+            self._tracing.force_flush()
+
+    def _run(self, item: WorkItem, answer: Answer, timeout: int) -> WorkItem:
         self.store.create_work_item(item)
         event = StartEvent(org_id=item.org_id, work_item_id=item.id).model_dump_json()
         handler: Any = create_handler(self.services)

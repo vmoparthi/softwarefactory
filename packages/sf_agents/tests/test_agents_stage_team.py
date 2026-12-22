@@ -14,7 +14,7 @@ from sf_core.enums import ChoiceArea, ModelTier, Risk, Stage, Undo, WorkItemType
 from sf_core.gates import CheckResult, Choice, Decision, Finding
 from sf_core.work import StageInput, StageOutput, WorkItem
 from sf_core_sdk.interfaces import ModelRequest, ModelResponse
-from sf_core_sdk.telemetry import create_tracer_provider
+from sf_core_sdk.telemetry import SCOPE, create_tracer_provider
 
 type Json = dict[str, Any]
 
@@ -746,6 +746,31 @@ def test_each_model_call_is_traced_without_its_content(
     assert models.requests[0].prompt[:40] not in saved
 
 
+def test_every_agent_has_a_span_with_its_model_calls_inside(
+    models: ScriptedModels, workspace: FakeWorkspace
+) -> None:
+    spans = InMemorySpanExporter()
+    tracer = create_tracer_provider(spans).get_tracer(SCOPE)
+    models.replies = [{"artifact": CHANGE}, {"score": 0.9, "findings": []}]
+    team = StageTeam(models, workspace, tracer)
+    given = make_input(Stage.BUILD)
+    team.review(given, team.work(given))
+
+    facts = {span.name: dict(span.attributes or {}) for span in spans.get_finished_spans()}
+    parents = {
+        span.name: span.parent and span.parent.span_id for span in spans.get_finished_spans()
+    }
+    ids = {span.name: span.context and span.context.span_id for span in spans.get_finished_spans()}
+    for agent, call in {"coder@1": "build.code", "reviewer.build@1": "review.build"}.items():
+        assert facts[f"invoke_agent {agent}"] == {
+            "gen_ai.operation.name": "invoke_agent",
+            "gen_ai.agent.name": agent,
+            "session.id": given.work_item.id,
+        }
+        assert facts[f"chat {call}"]["session.id"] == given.work_item.id
+        assert parents[f"chat {call}"] == ids[f"invoke_agent {agent}"]
+
+
 def test_a_failed_model_call_keeps_only_the_error_type(workspace: FakeWorkspace) -> None:
     class Down:
         def complete(self, request: ModelRequest) -> ModelResponse:
@@ -755,7 +780,8 @@ def test_a_failed_model_call_keeps_only_the_error_type(workspace: FakeWorkspace)
     tracer = create_tracer_provider(spans).get_tracer("test")
     with pytest.raises(ConnectionError):
         StageTeam(Down(), workspace, tracer).work(make_input(Stage.BUILD))
-    (call,) = spans.get_finished_spans()
+    call, agent = spans.get_finished_spans()
+    assert (call.name, agent.name) == ("chat build.code", "invoke_agent coder@1")
     assert not call.status.is_ok
     assert "ConnectionError" in call.to_json()
     assert "could not send" not in call.to_json()

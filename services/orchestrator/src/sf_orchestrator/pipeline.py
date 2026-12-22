@@ -143,6 +143,7 @@ class _Pipeline:
         self.trace_tags = {
             telemetry.ORG: start.org_id,
             telemetry.WORK_ITEM: start.work_item_id,
+            telemetry.SESSION: start.work_item_id,
         }
         self.decisions: list[Decision] = []
         self.refs: dict[Stage, list[str]] = {}

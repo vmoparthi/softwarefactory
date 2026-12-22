@@ -30,7 +30,7 @@ Sources: AgentCore quotas page, AgentCore pricing page. Numbers can change; the 
 | Identity | 11,000 workload identities; 50 OAuth providers | Fine |
 | Code Interpreter / Browser | 1,000 concurrent sessions; 10 GB disk | Fine |
 | Policy (Cedar) | 1,000 engines, 1,000 policies/engine, 10 KB/policy | Fine |
-| **Not found in the docs** | Whether **VPC mode / egress restriction** applies to microVM sessions; preview vs GA status of Policy and Evaluations; region list | **Must verify in the spike** |
+| **Not found in the docs** | Whether **VPC mode / egress restriction** applies to microVM sessions; preview vs GA status of Policy (Evaluations is GA since March 2026); region list | **Must verify in the spike** |
 
 ## 3. Questions the spike must answer
 

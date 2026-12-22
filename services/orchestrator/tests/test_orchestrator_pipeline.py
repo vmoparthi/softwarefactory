@@ -472,6 +472,7 @@ def test_steps_carry_the_work_item_stage_and_result(factory: Factory) -> None:
         "sf.checks.passed": 0,
         "sf.checks.failed": ("check",),
     }
+    assert checks.attributes["session.id"] == factory.item.id
     (gate,) = attempts(factory, "build:3.1:gate")
     assert gate.attributes and gate.attributes["sf.gate.verdict"] == "rework"
 

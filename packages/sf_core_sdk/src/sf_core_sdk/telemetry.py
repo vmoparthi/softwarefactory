@@ -8,10 +8,17 @@ from collections.abc import Mapping, Sequence
 
 from opentelemetry.sdk.resources import SERVICE_NAME, Resource
 from opentelemetry.sdk.trace import Event, ReadableSpan, TracerProvider
-from opentelemetry.sdk.trace.export import SimpleSpanProcessor, SpanExporter, SpanExportResult
+from opentelemetry.sdk.trace.export import (
+    BatchSpanProcessor,
+    SimpleSpanProcessor,
+    SpanExporter,
+    SpanExportResult,
+)
 from opentelemetry.trace import Status, get_current_span
 
-SCOPE = "softwarefactory"
+SERVICE = "softwarefactory"
+# AgentCore Evaluations only reads spans whose scope starts with "opentelemetry.instrumentation.".
+SCOPE = f"opentelemetry.instrumentation.{SERVICE}"
 
 ORG = "sf.org"
 PROJECT = "sf.project"
@@ -27,8 +34,12 @@ PERSON_ACTION = "sf.person.action"
 TASK = "sf.task"
 TIER = "sf.model.tier"
 REPAIR = "sf.model.repair"
-# From OpenTelemetry's conventions for generative AI.
+# From OpenTelemetry's conventions, so tools such as AgentCore Observability understand them.
+SESSION = "session.id"  # the Work Item, which groups all its runs
 OPERATION = "gen_ai.operation.name"
+INVOKE_AGENT = "invoke_agent"
+CHAT = "chat"
+AGENT = "gen_ai.agent.name"
 MODEL = "gen_ai.response.model"
 INPUT_TOKENS = "gen_ai.usage.input_tokens"
 OUTPUT_TOKENS = "gen_ai.usage.output_tokens"
@@ -60,10 +71,18 @@ class PrivateExporter(SpanExporter):
         return self._exporter.force_flush(timeout_millis)
 
 
-def create_tracer_provider(exporter: SpanExporter) -> TracerProvider:
-    """Sends each span on as soon as it ends, without private text."""
-    provider = TracerProvider(resource=Resource({SERVICE_NAME: SCOPE}))
+def create_tracer_provider(
+    exporter: SpanExporter, remote: SpanExporter | None = None
+) -> TracerProvider:
+    """Sends each span on as soon as it ends, without private text.
+
+    `remote` gets the same spans in batches from another thread, so a slow network doesn't slow
+    the run. Call `force_flush` at the end to send the last batch.
+    """
+    provider = TracerProvider(resource=Resource({SERVICE_NAME: SERVICE}))
     provider.add_span_processor(SimpleSpanProcessor(PrivateExporter(exporter)))
+    if remote is not None:
+        provider.add_span_processor(BatchSpanProcessor(PrivateExporter(remote)))
     return provider
 
 

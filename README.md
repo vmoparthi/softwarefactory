@@ -48,7 +48,7 @@ uv run sf new "A small library that turns text into a URL slug"
 
 - **Limits:** projects can use only Python's standard library and pytest. A run stops making model calls when it reaches your token limit.
 - **Safety:** the generated tests run in a Docker sandbox with no network and no access to your files.
-- **Privacy:** your request, the documents and the code go to Amazon Bedrock in your AWS account. Records of the run stay on your computer.
+- **Privacy:** your request, the documents and the code go to Amazon Bedrock in your AWS account. Records of the run stay on your computer. With `--cloudwatch`, timings, token counts and results also go to your AWS account.
 
 ## How it works
 
@@ -74,6 +74,7 @@ Every stage ends at a **gate** with three steps:
 | Define, Design and Build stages with gates | Works on a laptop |
 | Docker sandbox for generated tests | Works |
 | A record of every step, with time and tokens | Works |
+| The same record in Amazon CloudWatch (AgentCore Observability) | New, not yet tested on a real AWS account |
 | Any Amazon Bedrock text model that accepts system prompts | New, not yet tested with real models |
 | Tests that measure how well the agents do (evals) | Next |
 | GitHub pull requests | Planned |
@@ -91,7 +92,7 @@ The [roadmap](docs/design/roadmap.md) has the details and the order.
 
 Each part has [its own diagram](docs/diagrams/README.md).
 
-**Today,** everything runs on your computer. Only `sf new` calls a service outside it: Amazon Bedrock.
+**Today,** everything runs on your computer. `sf new` calls Amazon Bedrock, and `--cloudwatch` sends traces to Amazon CloudWatch. Nothing else leaves it.
 
 ![What runs today on a laptop: the pipeline runs the stage agents with a fake AI model or Amazon Bedrock, tests run in a Docker sandbox, the Gate Engine decides, and approved code is merged in a local Git repo](docs/diagrams/runs-today.svg)
 
