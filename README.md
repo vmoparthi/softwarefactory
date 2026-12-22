@@ -9,6 +9,41 @@ You describe what you want. Agents write the requirements, the design, and then 
 
 > **Early development. Not ready for real projects.** The first three stages work on a laptop, for small Python projects. The connection to real AI models is new and has only been tested with prepared replies. See [what works today](#what-works-today).
 
+## Architecture
+
+This is the goal: a platform you install in your own AWS account. **It isn't built yet.** Today, the first three stages run [on your computer](#what-runs-on-your-computer-today).
+
+![Target architecture: Software Factory on AWS, with 12 numbered steps that are explained below](docs/diagrams/aws-architecture.svg)
+
+**A request comes in**
+
+1. **You ask for something,** in the web Console or in a GitHub issue.
+2. **API Gateway receives it.** Requests from the Console and from GitHub all enter here.
+3. **AWS Lambda turns it into a Work Item,** the record that follows your request from start to finish. DynamoDB stores it, and EventBridge starts the work.
+
+**Each stage does its work**
+
+4. **The orchestrator runs the four stages in order:** Define, Design, Build and Ship. It is a Lambda durable function, so it can wait days for an answer without losing its place. Steps 5 to 9 repeat for every stage.
+5. **The Context Engine collects what the agent needs:** the approved documents, a map of the code and lessons from past work.
+6. **The agent does the work** in AgentCore Runtime, isolated from other runs. It uses the Amazon Bedrock model you chose. It reaches tools only through AgentCore Gateway, so it never sees passwords or tokens.
+
+**Each stage passes a gate**
+
+7. **Automatic checks run first,** such as tests and security scans. If one fails, the agent tries again.
+8. **An AI reviewer scores the work.** It is a separate agent that didn't write it.
+9. **You decide.** Approve, and the next stage starts. Ask for changes, and the work goes back to the agent with your comments.
+
+**The app goes live**
+
+10. **Ship packages and deploys the app** after its code is merged. It goes to staging first, and to production when you approve.
+
+**Always in the background**
+
+11. **Shared services support every stage:** memory of past work and feedback, files and the audit log, traces and costs, and encryption keys.
+12. **Evals test the agents themselves.** A new prompt or model must do well on test cases before it is used, and is rolled back if results get worse.
+
+Each part has [its own diagram](docs/diagrams/README.md).
+
 ## Quick start
 
 Try the demo with no accounts and no costs. A fake AI model gives prepared answers, so you can see how the stages and approvals work.
@@ -54,10 +89,10 @@ uv run sf new "A small library that turns text into a URL slug"
 
 | Stage | What the agents do | What you approve |
 |---|---|---|
-| **1. Define** | Clarify the request and write the requirements | What will be built |
-| **2. Design** | Plan the architecture and the tasks | How it will be built |
-| **3. Build** | Write the code and tests | The code, before it is merged |
-| **4. Ship** (planned) | Package the app and deploy it to staging | The production release |
+| **Define** | Clarify the request and write the requirements | What will be built |
+| **Design** | Plan the architecture and the tasks | How it will be built |
+| **Build** | Write the code and tests | The code, before it is merged |
+| **Ship** (planned) | Package the app and deploy it to staging | The production release |
 
 Every stage ends at a **gate** with three steps:
 
@@ -84,15 +119,9 @@ Every stage ends at a **gate** with three steps:
 
 The [roadmap](docs/design/roadmap.md) has the details and the order.
 
-## Architecture
+## What runs on your computer today
 
-**The goal** is a platform you install in your own AWS account. This is the design we are building towards. It isn't built yet.
-
-![Target architecture: Software Factory on AWS](docs/diagrams/aws-architecture.svg)
-
-Each part has [its own diagram](docs/diagrams/README.md).
-
-**Today,** everything runs on your computer. `sf new` calls Amazon Bedrock, and `--cloudwatch` sends traces to Amazon CloudWatch. Nothing else leaves it.
+Everything runs on your computer. `sf new` calls Amazon Bedrock, and `--cloudwatch` sends traces to Amazon CloudWatch. Nothing else leaves it.
 
 ![What runs today on a laptop: the pipeline runs the stage agents with a fake AI model or Amazon Bedrock, tests run in a Docker sandbox, the Gate Engine decides, and approved code is merged in a local Git repo](docs/diagrams/runs-today.svg)
 

@@ -48,7 +48,7 @@ There is **no feature split**: one codebase, no licence keys, no `ee/` directory
 
 ![Software Factory on AWS: a request enters through GitHub or the Console, a Lambda durable function runs four stages (Define, Design, Build, Ship), and each stage does the work, passes a gate and ships](../diagrams/aws-architecture.svg)
 
-Editable source: [aws-architecture.drawio](../diagrams/aws-architecture.drawio) (open it in [draw.io](https://app.diagrams.net)). To keep it readable, the diagram leaves out WAF, networking and the feedback loop into Evals.
+The [README](../../README.md#architecture) explains each number. Editable source: [aws-architecture.drawio](../diagrams/aws-architecture.drawio) (open it in [draw.io](https://app.diagrams.net)). To keep it readable, the diagram leaves out WAF, networking and the feedback loop into Evals.
 
 **Not on AWS:** there is no EKS cluster and no Helm chart ([ADR-0008](../adr/0008-control-plane-lambda-api-gateway.md)).
 
