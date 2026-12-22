@@ -8,7 +8,7 @@
 | Phase | Theme | Flavors | Release | Exit criteria |
 |---|---|---|---|---|
 | **P0** | Design | — | — | Design docs, domain model, threat model and ADRs approved |
-| **P1** | Walking skeleton | `local` + `agentcore` | Internal; repo public as pre‑alpha | One Work Item goes from idea to merged PR through Define, Design and Build, on both flavors; about 20 eval cases run in CI |
+| **P1** | Walking skeleton | `local` + `agentcore` | Internal; repo public as pre‑alpha | One Work Item goes from idea to merged PR through Define, Design and Build, on both flavors; about 20 eval cases |
 | **P2** | Full SDLC + enterprise foundations on AWS | `local` + `agentcore` | **Community public beta** | One‑command AWS install; a sample app *and* an onboarded existing repo deployed to staging; SSO and multi‑tenancy working |
 | **P3** | Community 1.0 | `local` + `agentcore` | **Community 1.0** | Compliance packs and evidence export; Console review inbox; same app deployed to two clouds by switching only the Cloud Pack; HA reference deployment |
 | **P4** | Scale, ecosystem, commercial | `local` + `agentcore` | Commercial offering (to decide) | Public pack marketplace; commercial model live |
@@ -19,12 +19,12 @@
 - Architecture, capabilities, AWS deployment, Platform Core ([01](01-architecture.md)–[04](04-platform-core.md))
 - Design review and gap register ([05](05-design-review.md)), threat model ([06](06-security-threat-model.md)), domain model ([07](07-domain-model.md)), P1 gap designs ([08](08-p1-gaps-design.md)), Stack Packs ([09](09-stack-packs.md)), intake and triggers ([10](10-intake-and-triggers.md)), code to build ([11](11-code-to-build.md))
 - Solo users, database changes, app secrets ([12](12-solo-migrations-secrets.md)); scaling ([13](13-scaling.md))
-- ADR-0001 … ADR-0011
+- ADR-0001 … ADR-0013
 
 ## P1: Walking skeleton (Python)
-**Built so far:** the shared models, provider interfaces with a conformance suite, the Gate Engine, the stage agents with a **fake** model, the durable pipeline for Define → Design → Build, OpenTelemetry traces, a Docker sandbox for generated tests, a connection to any Amazon Bedrock model, `sf demo`, `sf new` and `sf trace`. On a laptop, records are in SQLite and the pipeline runs on the AWS durable execution test runner. That needs no Docker or AWS account; SAM local and DynamoDB Local come with the `agentcore` flavor.
+**Built so far:** the shared models, provider interfaces with a conformance suite, the Gate Engine, the stage agents with a **fake** model, the durable pipeline for Define → Design → Build, OpenTelemetry traces (optionally sent to AgentCore Observability), a Docker sandbox for generated tests, a connection to any Amazon Bedrock model, `sf demo`, `sf new` and `sf trace`. A CDK project deploys the Define and Design agents to AgentCore Runtime ([guide](../guides/agentcore-trial.md)); it has not been deployed yet. On a laptop, records are in SQLite and the pipeline runs on the AWS durable execution test runner. That needs no Docker or AWS account; SAM local and DynamoDB Local come with the `agentcore` flavor.
 
-**Next:** a first run with real models ([guide](../guides/first-run.md)), then evals, then GitHub pull requests, then AWS ([spike 01](../spikes/spike-01-agentcore.md)). The factory refuses a real model without a sandbox.
+**Next:** a first run with real models ([guide](../guides/first-run.md)), then evals with AgentCore Evaluations ([ADR-0012](../adr/0012-traces-and-evals-on-agentcore.md)), then GitHub pull requests, then AWS ([spike 01](../spikes/spike-01-agentcore.md)). The factory refuses a real model without a sandbox.
 
 **Platform Core**
 - Provider `Protocol`s + pytest conformance suite (runs against `local` and `agentcore`)
@@ -32,7 +32,7 @@
 - **`agentcore` flavor:** AgentCore Runtime sessions, AgentCore Gateway (git, GitHub, test tools), AgentCore Memory (run + project scope), AgentCore Identity for agent runs, Bedrock Model Gateway with cost tags and budgets, CloudWatch/OTel traces
 - Orchestration with Lambda durable functions; Gate Engine with three layers and **gate modes** (human approval by default); Cedar tool‑call checks; gate rules in Python; audit log
 - Feedback Ledger + rework and reroute loops
-- **Evals from the start:** about 20 test cases for the three stages, run in CI before any agent, prompt or model change
+- **Evals from the start:** about 20 test cases for the three stages, run before any agent, prompt or model change. CI uses prepared answers
 - DynamoDB tables for records, Feedback Ledger and locks
 - **Work queue** (basic) and one shared GitHub client; **load test with 5 agents** ([13](13-scaling.md))
 - `solo` policy profile, so one person can use the factory ([12 §1](12-solo-migrations-secrets.md))
@@ -79,7 +79,7 @@
 - **Guardrails:** org policies lower levels can't weaken; RBAC
 
 **Install**
-- CloudFormation quick‑start + Terraform module with **pre‑flight checks**
+- CloudFormation quick‑start, made from our CDK app ([ADR-0013](../adr/0013-deploy-with-aws-cdk.md)), with **pre‑flight checks**
 - `docker compose` for `local`
 - Pack SDK; signed releases
 

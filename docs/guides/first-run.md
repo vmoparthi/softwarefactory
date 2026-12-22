@@ -81,6 +81,20 @@ Then see the time, tokens and result of every step:
 uv run sf trace sf-project
 ```
 
+## See the run in AgentCore Observability (optional)
+Add `--cloudwatch` to `sf new` or `sf demo` to send the traces to your AWS account too. With `sf demo` you can test this without paying for models. CloudWatch charges for storing and indexing traces.
+
+1. **Turn on Transaction Search,** once per account and Region. In the [CloudWatch console](https://console.aws.amazon.com/cloudwatch/), choose **Settings**, **Account**, **X-Ray traces**, then **Transaction Search**. Wait until **Ingest OpenTelemetry spans** shows **Enabled**. New traces can take ten minutes to appear. AWS has the [details](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/observability-get-started.html).
+2. **Allow sending.** Your user or role needs `xray:PutTraceSegments` on resource `*`.
+3. **Run it.** `sf demo` uses the Region of your AWS profile. `sf new` uses the one in `models.yaml`.
+
+   ```bash
+   uv run sf demo --yes --cloudwatch
+   ```
+4. **Look at it.** Open **AgentCore Observability** in the AgentCore console and choose `softwarefactory`. The session is the id that the command printed.
+
+If AWS refuses, the run still finishes, and the command says why the traces were not sent.
+
 ## If something goes wrong
 | Message | What to do |
 |---|---|
@@ -89,9 +103,10 @@ uv run sf trace sf-project
 | `AccessDeniedException` | Check step 3. After a first use, wait a few minutes and try again |
 | `ValidationException` | Usually the model id. Some models work only with an [inference profile](https://docs.aws.amazon.com/bedrock/latest/userguide/inference-profiles-support.html) id |
 | `The reply ... was cut off` | Set a higher `max_output_tokens`, or choose another model |
+| `CloudWatch answered 403` | Check `xray:PutTraceSegments`, or sign in again |
 | The token limit was reached | Ask for something smaller, or raise `token_limit` |
 
 After a failure, start again with a new `--folder`.
 
 ## What leaves your computer
-Your request, the documents and the code go to Amazon Bedrock in your AWS account. Traces and records stay on your computer. Traces hold no prompts, code or error messages. The records do hold your request, the documents and your comments.
+Your request, the documents and the code go to Amazon Bedrock in your AWS account. Records stay on your computer. So do traces, unless you use `--cloudwatch`. Traces hold no prompts, code or error messages, also in CloudWatch. The records do hold your request, the documents and your comments.

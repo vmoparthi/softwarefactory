@@ -16,13 +16,14 @@ from sf_core.work import WorkItem
 from sf_core_sdk.interfaces import ModelFailed, SandboxUnavailable
 from sf_gate_engine import load_policy
 from sf_orchestrator import ReviewKind, ReviewRequest
+from sf_providers_agentcore.observability import CloudWatchExporter, connect_traces
+from sf_providers_agentcore.settings import load_settings
 from sf_providers_local.demo import demo_answers
 from sf_providers_local.model import FakeModel
 from sf_providers_local.sandbox import DockerSandbox, NoSandbox
 from sf_providers_local.traces import read_spans
 
 from sf_cli.local import TRACES, LocalFactory
-from sf_cli.models import load_settings
 from sf_cli.timeline import timeline
 
 USER = "you"
@@ -30,6 +31,12 @@ SANDBOX_RULE = (
     "Rules for this project: Python only. The tests run without a network, and with only the "
     "Python standard library and pytest installed. So don't use other packages."
 )
+CloudWatch = Annotated[
+    bool,
+    typer.Option(
+        "--cloudwatch", help="Also show the run in AgentCore Observability. Uses your AWS account."
+    ),
+]
 _HIDDEN = {"Cc", "Cf", "Co", "Cs", "Zl", "Zp"}
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 
@@ -48,13 +55,15 @@ def demo(
     docker: Annotated[
         bool, typer.Option("--docker", help="Run the project's tests in a Docker sandbox.")
     ] = False,
+    cloudwatch: CloudWatch = False,
 ) -> None:
     """Build a tiny project with a fake AI model. No accounts, no costs."""
     folder = folder or Path(tempfile.mkdtemp(prefix="sf-demo-"))
     _check_empty(folder)
     policy = load_policy(files("sf_cli").joinpath("solo.yaml").read_text())
+    traces = _connect_traces(None) if cloudwatch else None
     sandbox = _docker_sandbox() if docker else NoSandbox()
-    factory = LocalFactory(folder, FakeModel(demo_answers()), policy, sandbox)
+    factory = LocalFactory(folder, FakeModel(demo_answers()), policy, sandbox, remote_traces=traces)
     item = WorkItem(
         org_id="local",
         project_id="demo",
@@ -66,7 +75,7 @@ def demo(
     typer.echo(f"Work Item: {item.title}\nThe AI model is fake: its answers are prepared.")
     where = "in a Docker sandbox" if docker else "on this computer, without a sandbox"
     typer.echo(f"The project's tests run {where}.\n")
-    _run(factory, item, folder, yes)
+    _run(factory, item, folder, yes, traces)
 
 
 @app.command()
@@ -78,6 +87,7 @@ def new(
     folder: Annotated[
         Path, typer.Option(help="Where to put the project and records. Must be empty.")
     ] = Path("sf-project"),
+    cloudwatch: CloudWatch = False,
 ) -> None:
     """Build a small Python project with real AI models. This uses your AWS account."""
     _check_empty(folder)
@@ -90,9 +100,10 @@ def new(
     except (ValueError, ModelFailed) as error:
         typer.echo(safe_lines(str(error)), err=True)
         raise typer.Exit(2) from None
+    traces = _connect_traces(settings.region) if cloudwatch else None
     sandbox = _docker_sandbox()
     policy = load_policy(files("sf_cli").joinpath("solo.yaml").read_text())
-    factory = LocalFactory(folder, provider, policy, sandbox)
+    factory = LocalFactory(folder, provider, policy, sandbox, remote_traces=traces)
     item = WorkItem(
         org_id="local",
         project_id="project",
@@ -105,7 +116,7 @@ def new(
         typer.echo(f"{tier.value.title()} model: {choice.id}")
     typer.echo("Your request and the code go to these models, at the cost of your AWS account.")
     typer.echo(f"The run stops after {settings.token_limit} tokens.\n")
-    _run(factory, item, folder, yes=False)
+    _run(factory, item, folder, yes=False, traces=traces)
 
 
 def _check_empty(folder: Path) -> None:
@@ -114,7 +125,21 @@ def _check_empty(folder: Path) -> None:
         raise typer.Exit(2)
 
 
-def _run(factory: LocalFactory, item: WorkItem, folder: Path, yes: bool) -> None:
+def _connect_traces(region: str | None) -> CloudWatchExporter:
+    try:
+        return connect_traces(region)
+    except ValueError as error:
+        typer.echo(safe_lines(str(error)), err=True)
+        raise typer.Exit(2) from None
+
+
+def _run(
+    factory: LocalFactory,
+    item: WorkItem,
+    folder: Path,
+    yes: bool,
+    traces: CloudWatchExporter | None,
+) -> None:
     def answer(request: ReviewRequest) -> HumanResponse:
         _show(factory, request, brief=yes)
         if yes and HumanAction.APPROVE in request.allowed:
@@ -127,10 +152,22 @@ def _run(factory: LocalFactory, item: WorkItem, folder: Path, yes: bool) -> None
     except RuntimeError as error:
         typer.echo(safe_lines(str(error)), err=True)
         raise typer.Exit(1) from None
+    finally:
+        if traces is not None:
+            _show_sent(traces, item)
     typer.echo(f"Finished: {done.state.value}")
     typer.echo(f"Project:  {factory.repo}")
     typer.echo(f"Records:  {folder / 'factory.db'}")
     typer.echo(f"Timeline: sf trace {shlex.quote(str(folder))}")
+
+
+def _show_sent(traces: CloudWatchExporter, item: WorkItem) -> None:
+    typer.echo(f"CloudWatch: sent {traces.sent} steps to {traces.region}, session {item.id}")
+    if traces.problem is not None:
+        typer.echo(f"{traces.lost} steps were not sent. {safe(traces.problem)}", err=True)
+        typer.echo(
+            "The run isn't affected, and the traces on this computer are complete.", err=True
+        )
 
 
 @app.command()

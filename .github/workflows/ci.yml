@@ -33,3 +33,22 @@ jobs:
       - run: uv run --no-sync pyright
       - run: uv run --no-sync pytest -n auto
       - run: uv run --no-sync sf demo --yes --docker
+
+  image:
+    runs-on: ubuntu-24.04-arm # AgentCore Runtime uses ARM by default
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build -f services/agent_runtime/Dockerfile -t agents .
+      - name: Start it and check that it answers
+        env:
+          SF_MODEL_SETTINGS: '{"provider":"bedrock","region":"us-east-1","models":{"fast":"a.b","balanced":"a.b","deep":"a.b"}}'
+        run: |
+          docker run -d --name agents --read-only -p 8080:8080 -e SF_MODEL_SETTINGS \
+            -e AWS_ACCESS_KEY_ID=not-real -e AWS_SECRET_ACCESS_KEY=not-real agents
+          curl -sS --fail --retry 20 --retry-delay 1 --retry-all-errors localhost:8080/ping
+          status=$(curl -sS -o /dev/null -w '%{http_code}' -H 'content-type: application/json' -d '{}' localhost:8080/invocations)
+          docker logs agents
+          test "$status" = 400

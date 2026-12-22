@@ -9,7 +9,7 @@
 ## 1. Why this spike
 The whole P1–P3 plan assumes Amazon Bedrock AgentCore can run long, tool‑heavy **coding** agents safely and affordably. If that assumption is wrong, we want to know in week 1, not month 3. The spike answers specific questions with measurements and ends in a **go / adjust / no‑go** decision.
 
-Spike code is throwaway. It lives in `spikes/agentcore/` and is never imported by product code.
+Spike code is throwaway. It lives in `spikes/agentcore/` and is never imported by product code. The deployment itself isn't throwaway: E1 uses the CDK project in `deploy/aws` ([guide](../guides/agentcore-trial.md)).
 
 ## 2. What the AWS docs already say (checked 2026‑12‑19)
 Sources: AgentCore quotas page, AgentCore pricing page. Numbers can change; the spike re‑checks them in our account.
@@ -30,7 +30,7 @@ Sources: AgentCore quotas page, AgentCore pricing page. Numbers can change; the 
 | Identity | 11,000 workload identities; 50 OAuth providers | Fine |
 | Code Interpreter / Browser | 1,000 concurrent sessions; 10 GB disk | Fine |
 | Policy (Cedar) | 1,000 engines, 1,000 policies/engine, 10 KB/policy | Fine |
-| **Not found in the docs** | Whether **VPC mode / egress restriction** applies to microVM sessions; preview vs GA status of Policy and Evaluations; region list | **Must verify in the spike** |
+| **Not found in the docs** | Whether **VPC mode / egress restriction** applies to microVM sessions; preview vs GA status of Policy (Evaluations is GA since March 2026); region list | **Must verify in the spike** |
 
 ## 3. Questions the spike must answer
 

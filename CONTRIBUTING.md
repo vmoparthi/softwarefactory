@@ -44,9 +44,11 @@ uv run pytest -n auto
 | `packages/sf_gate_engine` | Decides what happens at a gate |
 | `packages/sf_agents` | Stage agents and their prompts |
 | `packages/sf_providers_local` | Fake model, Docker sandbox, SQLite records, Git workspace |
-| `packages/sf_providers_agentcore` | AWS services. Only Bedrock so far |
+| `packages/sf_providers_agentcore` | AWS services: Bedrock models, agents in AgentCore Runtime, and traces in CloudWatch |
 | `services/orchestrator` | The pipeline |
+| `services/agent_runtime` | The agents as a service inside AgentCore Runtime |
 | `cli` | The `sf` command |
 | `policies` | Gate policies |
+| `deploy/aws` | The CDK project. Its tests need [Node.js](https://nodejs.org/) 22+, and are skipped without it |
 
 Contributions are under the [Apache License 2.0](LICENSE).

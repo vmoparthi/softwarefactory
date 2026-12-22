@@ -8,6 +8,8 @@ Start with the overview. Each box in it has its own diagram below. Every picture
 ## Overview: the target design on AWS
 ![Software Factory on AWS](aws-architecture.svg)
 
+The [project README](../../README.md#architecture) explains each number.
+
 | Diagram | What it shows |
 |---|---|
 | [A request comes in](#a-request-comes-in) | How a request, alert or issue becomes a Work Item. |

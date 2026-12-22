@@ -1,0 +1,7 @@
+{
+  "app": "uv run --no-sync python -m sf_deploy_aws.app",
+  "versionReporting": false,
+  "context": {
+    "cli-telemetry": false
+  }
+}

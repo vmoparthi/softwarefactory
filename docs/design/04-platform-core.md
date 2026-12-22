@@ -232,7 +232,7 @@ Most project and org memories come from human gate feedback, through the **feedb
 
 (Testing the *product being built* is neither: that is the Test step in Build.)
 
-**Starts in P1, small:** about 20 test cases that cover Define, Design and Build, run in CI before any agent, prompt or model change ships. Canary and online evals come later ([roadmap](roadmap.md)).
+**Starts in P1, small:** about 20 test cases that cover Define, Design and Build, run before any agent, prompt or model change ships. CI uses prepared answers. A person starts the evals with real models, because they cost money ([ADR-0012](../adr/0012-traces-and-evals-on-agentcore.md)). Canary and online evals come later ([roadmap](roadmap.md)).
 
 **Flow**
 ```
@@ -268,7 +268,7 @@ change to the factory (prompt · agent version · model route · tool · procedu
 | Online evals | **AgentCore Evaluations** online configurations on live runs + **CloudWatch** metrics |
 | Dashboards, alerts, rollback | **CloudWatch** dashboards and alarms → EventBridge → registry rollback |
 
-Availability and limits of AgentCore Evaluations are checked in the spike (Q14).
+AgentCore Evaluations is generally available and accepts agents without a known SDK. It judges quality from the prompts and replies in the traces, so only our test cases will contain those. The spike checks it in practice (Q14).
 
 ### 3.11 Observability & Cost
 | Signal | Design |
@@ -288,7 +288,8 @@ Availability and limits of AgentCore Evaluations are checked in the spike (Q14).
 - Steps carry org, project, Work Item, stage, try, check results, review score and gate verdict. Model calls carry the task, model and tokens, with the GenAI names.
 - `PrivateExporter` in `sf_core_sdk.telemetry` removes error messages and stack traces before anything is saved. **Every exporter must be wrapped in it**, also on AWS.
 - A failing exporter never stops the pipeline.
-- Locally, spans go to `traces.jsonl`, and `sf trace` shows them. Sending them to CloudWatch comes with the `agentcore` flavor.
+- Each agent has an `invoke_agent` span with its model calls inside, and `session.id` is the Work Item. AgentCore Observability and Evaluations need both ([ADR-0012](../adr/0012-traces-and-evals-on-agentcore.md)).
+- Locally, spans go to `traces.jsonl`, and `sf trace` shows them. With `--cloudwatch` they also go to CloudWatch, in batches, so a slow network doesn't slow the run. **Not yet checked on a real AWS account.**
 
 **Not built yet:** metrics, cost in money, budgets, agent run replay and dashboards.
 

@@ -28,9 +28,15 @@ def timeline(spans: list[SavedSpan]) -> Iterator[str]:
 def _run(spans: list[SavedSpan]) -> Iterator[str]:
     calls: dict[str | None, list[SavedSpan]] = defaultdict(list)
     actions: dict[str, str] = {}
+    # Model calls are inside an agent's span, which is inside the step.
+    step_of = {
+        span.context.span_id: span.parent_id
+        for span in spans
+        if span.attributes.get(telemetry.OPERATION) == telemetry.INVOKE_AGENT
+    }
     for span in spans:
-        if telemetry.OPERATION in span.attributes:
-            calls[span.parent_id].append(span)
+        if span.attributes.get(telemetry.OPERATION) == telemetry.CHAT:
+            calls[step_of.get(span.parent_id or "", span.parent_id)].append(span)
         if telemetry.PERSON_ACTION in span.attributes:
             number = _operation(span).removeprefix("feedback:")
             actions[number] = str(span.attributes[telemetry.PERSON_ACTION])

@@ -330,7 +330,7 @@ Phase key: **P1** walking skeleton · **P2** full SDLC on one cloud · **P3** mu
 
 | Capability | Description | Phase |
 |---|---|---|
-| Deployment models | In the user's AWS account (CloudFormation or Terraform); Docker Compose on a laptop; managed SaaS (to decide) | P1–P2 / P4 |
+| Deployment models | In the user's AWS account (AWS CDK, or a CloudFormation quick‑start made from it); Docker Compose on a laptop; managed SaaS (to decide) | P1–P2 / P4 |
 | High availability | Stateless services, durable workflow store, multi‑zone | P3 |
 | Backup & disaster recovery | DynamoDB, workflow history, artifact store | P3 |
 | Upgrades | Zero‑downtime upgrades; workflow version compatibility | P3 |

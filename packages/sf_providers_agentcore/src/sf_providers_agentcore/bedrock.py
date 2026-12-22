@@ -35,20 +35,21 @@ JSON Schema:
 _CUT_OFF = {"max_tokens", "model_context_window_exceeded"}
 _BLOCKED = {"content_filtered", "guardrail_intervened"}
 # The same request would fail in the same way.
-_FINAL_ERRORS = {
+FINAL_ERRORS = {
     "AccessDeniedException",
     "ExpiredTokenException",
     "ResourceNotFoundException",
     "UnrecognizedClientException",
     "ValidationException",
 }
-_NOT_SIGNED_IN = (
+NOT_SIGNED_IN = (
     LoginError,
     NoCredentialsError,
     ProfileNotFound,
     TokenRetrievalError,
     UnauthorizedSSOTokenError,
 )
+_MAX_BROKEN = 200  # brackets that start no JSON. More means the model was stuck
 _BAD_TAG = re.compile(r"[^a-zA-Z0-9\s:_@$#=/+,.-]")
 
 
@@ -75,7 +76,7 @@ def create_client(region: str | None = None) -> Client:
     try:
         session: Any = boto3.Session(region_name=region)
         return session.client("bedrock-runtime", config=config)
-    except (NoRegionError, *_NOT_SIGNED_IN) as error:
+    except (NoRegionError, *NOT_SIGNED_IN) as error:
         raise ModelFailed(f"AWS isn't set up: {error}") from error
 
 
@@ -105,12 +106,12 @@ class BedrockModel:
             body["inferenceConfig"] = {"maxTokens": choice.max_output_tokens}
         try:
             reply = self._client.converse(**body)
-        except _NOT_SIGNED_IN as error:
+        except NOT_SIGNED_IN as error:
             raise ModelFailed(f"Not signed in to AWS: {error}") from error
         except ClientError as error:
             response: Any = error.response  # pyright: ignore[reportUnknownMemberType]
             details: dict[str, Any] = response.get("Error", {})
-            if details.get("Code") in _FINAL_ERRORS:
+            if details.get("Code") in FINAL_ERRORS:
                 message = f"Bedrock refused {name}: {details['Code']}: {details.get('Message')}"
                 raise ModelFailed(message) from error
             raise
@@ -142,13 +143,14 @@ def find_json(text: str) -> dict[str, object]:
     decoder = json.JSONDecoder(strict=False)  # allows real line breaks inside strings
     best: dict[str, object] = {}
     size = 0
+    broken = 0
     start = text.find("{")
-    while start != -1:
+    while start != -1 and broken < _MAX_BROKEN:
         end = start + 1
         try:
             found, end = decoder.raw_decode(text, start)
         except (ValueError, RecursionError):
-            pass
+            broken += 1
         else:
             if end - start > size:
                 best, size = found, end - start

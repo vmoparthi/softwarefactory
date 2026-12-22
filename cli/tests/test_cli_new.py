@@ -5,8 +5,9 @@ from pathlib import Path
 
 import pytest
 from sf_cli import main
-from sf_cli.models import ModelSettings, load_settings
 from sf_core_sdk.interfaces import ModelProvider
+from sf_providers_agentcore.observability import CloudWatchExporter
+from sf_providers_agentcore.settings import ModelSettings, load_settings
 from sf_providers_local.demo import demo_answers
 from sf_providers_local.model import FakeModel
 from sf_providers_local.sandbox import NoSandbox
@@ -73,6 +74,26 @@ def test_wrong_settings_are_explained(
 
 def test_the_example_file_is_valid() -> None:
     load_settings(Path(__file__).parents[2] / "models.example.yaml")
+
+
+def test_cloudwatch_uses_the_region_of_the_models(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    regions: list[str | None] = []
+
+    def connect(region: str | None) -> CloudWatchExporter:
+        regions.append(region)
+        raise ValueError("stop here")
+
+    def models(_: ModelSettings) -> ModelProvider:
+        return FakeModel(demo_answers())
+
+    monkeypatch.setattr(main, "connect_traces", connect)
+    monkeypatch.setattr(ModelSettings, "connect", models)
+    (tmp_path / "models.yaml").write_text(GOOD)
+    options = ["--models", str(tmp_path / "models.yaml"), "--folder", str(tmp_path / "out")]
+    result = CliRunner().invoke(main.app, ["new", "Count words", *options, "--cloudwatch"])
+    assert (result.exit_code, regions) == (2, ["us-east-1"])
 
 
 def test_an_empty_request_is_refused(run: Run) -> None:

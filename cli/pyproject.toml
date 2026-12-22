@@ -4,7 +4,7 @@ version = "0.0.1"
 description = "The sf command"
 requires-python = ">=3.12"
 license = "Apache-2.0"
-dependencies = ["sf-core", "sf-core-sdk", "sf-gate-engine", "sf-agents", "sf-orchestrator", "sf-providers-agentcore", "sf-providers-local", "pyyaml>=6", "typer>=0.15", "aws-durable-execution-sdk-python-testing>=1.5,<2"]
+dependencies = ["opentelemetry-sdk>=1.40,<2", "sf-core", "sf-core-sdk", "sf-gate-engine", "sf-agents", "sf-orchestrator", "sf-providers-agentcore", "sf-providers-local", "pyyaml>=6", "typer>=0.15", "aws-durable-execution-sdk-python-testing>=1.5,<2"]
 
 [project.scripts]
 sf = "sf_cli.main:app"

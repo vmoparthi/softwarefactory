@@ -14,7 +14,7 @@ The first release is the **open source Community edition**, which users install 
 |---|---|---|
 | **Available from** | Public beta **P2**, 1.0 **P3** | P4 at the earliest |
 | Who runs it | The user, in their own AWS account (`agentcore` flavor); laptops (`local`) | Options: us (SaaS), or the user with paid support |
-| Install | CloudFormation quick‑start or Terraform module on AWS (with pre‑flight checks); `docker compose` for `local` | Possibly an AWS Marketplace listing of the same software |
+| Install | CloudFormation quick‑start or `cdk deploy` on AWS (with pre‑flight checks); `docker compose` for `local` | Possibly an AWS Marketplace listing of the same software |
 | Licence | **Apache‑2.0** (decided) | Same software; paid service, support or hosting |
 | Full four‑stage pipeline, three‑layer gates, gate modes | ✅ | — |
 | Agent runtime, MCP tools, Pack SDK, Stack & Cloud Packs | ✅ | — |
@@ -48,7 +48,7 @@ There is **no feature split**: one codebase, no licence keys, no `ee/` directory
 
 ![Software Factory on AWS: a request enters through GitHub or the Console, a Lambda durable function runs four stages (Define, Design, Build, Ship), and each stage does the work, passes a gate and ships](../diagrams/aws-architecture.svg)
 
-Editable source: [aws-architecture.drawio](../diagrams/aws-architecture.drawio) (open it in [draw.io](https://app.diagrams.net)). To keep it readable, the diagram leaves out WAF, networking and the feedback loop into Evals.
+The [README](../../README.md#architecture) explains each number. Editable source: [aws-architecture.drawio](../diagrams/aws-architecture.drawio) (open it in [draw.io](https://app.diagrams.net)). To keep it readable, the diagram leaves out WAF, networking and the feedback loop into Evals.
 
 **Not on AWS:** there is no EKS cluster and no Helm chart ([ADR-0008](../adr/0008-control-plane-lambda-api-gateway.md)).
 
@@ -70,7 +70,7 @@ Editable source: [aws-architecture.drawio](../diagrams/aws-architecture.drawio) 
 | Identity | Customer IdP via SAML/OIDC; **Cognito** for small installs | |
 | Edge | **AWS WAF** on API Gateway and CloudFront; optional private API endpoint | |
 | Observability | **CloudWatch** + OpenTelemetry collector (export to Datadog/Grafana optional) | |
-| Infra as code for the factory itself | **CloudFormation** quick‑start and **Terraform** module (both open source) | |
+| Infra as code for the factory itself | **AWS CDK in Python**. The CloudFormation quick‑start is made from it | [ADR-0013](../adr/0013-deploy-with-aws-cdk.md). Terraform only if users ask |
 
 ### Sizing profiles (initial targets, to validate)
 These are tested by the load test in [13 §5](13-scaling.md).
@@ -143,7 +143,7 @@ stages:
 | Repo | Public GitHub monorepo (Python, uv workspaces; layout in 01 §10); packs in separate repos for independent release cycles |
 | Governance | Maintainers file, CONTRIBUTING, DCO, code of conduct, public roadmap, security policy (private vulnerability reporting) |
 | Releases | Semantic versioning; signed images (cosign) on ECR Public / GHCR; PyPI packages for `sf` CLI and SDKs |
-| Installs | **AWS:** CloudFormation quick‑start or Terraform module (`agentcore` flavor). **Laptop:** `docker compose up` (`local` flavor). |
+| Installs | **AWS:** CloudFormation quick‑start or `cdk deploy` (`agentcore` flavor). **Laptop:** `docker compose up` (`local` flavor). |
 | Model access | Any model in Bedrock; other providers can be added behind `ModelProvider` ([ADR-0011](../adr/0011-any-model-through-bedrock.md)) |
 | Telemetry | None by default; optional anonymous usage stats with explicit opt‑in |
 

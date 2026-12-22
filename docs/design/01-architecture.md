@@ -298,7 +298,7 @@ flowchart TB
 
 ![Software Factory on AWS: a request enters through GitHub or the Console, a Lambda durable function runs four stages (Define, Design, Build, Ship), and each stage does the work, passes a gate and ships](../diagrams/aws-architecture.svg)
 
-Editable source: [aws-architecture.drawio](../diagrams/aws-architecture.drawio) (open it in [draw.io](https://app.diagrams.net)). To keep it readable, the diagram leaves out WAF, networking and the feedback loop into Evals.
+The [README](../../README.md#architecture) explains each number. Editable source: [aws-architecture.drawio](../diagrams/aws-architecture.drawio) (open it in [draw.io](https://app.diagrams.net)). To keep it readable, the diagram leaves out WAF, networking and the feedback loop into Evals.
 
 ### Components
 - **Scheduler:** a Lambda function that decides which waiting work starts next, within AWS limits and fairly between projects ([13](13-scaling.md)).
@@ -409,8 +409,7 @@ softwarefactory/                 # public GitHub repo, Apache-2.0
   policies/  cedar/…  gates/…  infrastructure/…
   deploy/
     compose/                     # local flavor
-    aws/cloudformation/          # AWS quick-start + pre-flight checks
-    aws/terraform/
+    aws/                         # CDK app (Python); also makes the quick-start
   docs/  design/…  adr/…
 ```
 

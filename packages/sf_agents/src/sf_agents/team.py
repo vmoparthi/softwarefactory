@@ -1,9 +1,10 @@
 """The agents, checks and reviewer for one stage, behind one class."""
 
+from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from typing import Any
 
-from opentelemetry.trace import SpanKind, Tracer, get_tracer
+from opentelemetry.trace import Span, SpanKind, Tracer, get_tracer
 from pydantic import BaseModel, ValidationError
 from sf_core.artifacts import (
     ArtifactContent,
@@ -86,6 +87,10 @@ class StageTeam:
     def work(self, given: StageInput) -> StageOutput:
         """Run the stage's steps in order. A question for a person stops the stage."""
         crew = _crew(given.stage)
+        with self._acting(crew.agent, given):
+            return self._work(crew, given)
+
+    def _work(self, crew: _Crew, given: StageInput) -> StageOutput:
         artifacts: list[ArtifactContent] = []
         choices: list[Choice] = []
         for step in crew.steps:
@@ -127,16 +132,26 @@ class StageTeam:
             review_prompt(given, output),
             ReviewReply,
         )
-        reply = self._ask(request, ReviewReply)
-        return AiReview(
-            reviewer=f"reviewer.{given.stage}@1", score=reply.score, findings=reply.findings
-        )
+        reviewer = f"reviewer.{given.stage}@1"
+        with self._acting(reviewer, given):
+            reply = self._ask(request, ReviewReply)
+        return AiReview(reviewer=reviewer, score=reply.score, findings=reply.findings)
 
     def signals(self, given: StageInput, output: StageOutput) -> GateSignals:
         """Facts for the gate. Only Build changes files, so other stages have none."""
         _crew(given.stage)
         change = find(output.artifacts, CodeChange) if given.stage is Stage.BUILD else None
         return change_signals(change)
+
+    def _acting(self, agent: str, given: StageInput) -> AbstractContextManager[Span]:
+        """One span around everything an agent does. Its model calls are inside."""
+        attributes = {
+            telemetry.OPERATION: telemetry.INVOKE_AGENT,
+            telemetry.AGENT: agent,
+            telemetry.SESSION: given.work_item.id,
+        }
+        name = f"{telemetry.INVOKE_AGENT} {agent}"
+        return self._tracer.start_as_current_span(name, attributes=attributes)
 
     def _commit(self, given: StageInput, change: CodeChange) -> CodeChange:
         """Only the workspace says which commit this is, so drop anything the agent claimed."""
@@ -161,12 +176,13 @@ class StageTeam:
     def _complete(self, request: ModelRequest, repair: bool = False) -> dict[str, object]:
         """One model call, with its size but not its content in the trace."""
         attributes = {
-            telemetry.OPERATION: "chat",
+            telemetry.OPERATION: telemetry.CHAT,
+            telemetry.SESSION: request.tags["work_item"],
             telemetry.TASK: request.task,
             telemetry.TIER: request.tier.value,
             telemetry.REPAIR: repair,
         }
-        name = f"chat {request.task}"
+        name = f"{telemetry.CHAT} {request.task}"
         with self._tracer.start_as_current_span(name, kind=SpanKind.CLIENT, attributes=attributes):
             response = self._models.complete(request)
             telemetry.mark(

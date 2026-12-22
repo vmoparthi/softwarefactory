@@ -24,6 +24,10 @@ node_modules/
 # Your own model choices
 models.yaml
 
+# CDK
+cdk.out/
+cdk.context.json
+
 # Terraform
 .terraform/
 *.tfstate
