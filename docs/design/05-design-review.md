@@ -4,9 +4,9 @@
 >
 > **Later update:** [ADR-0005](../adr/0005-python-core-language.md) (Python) and [ADR-0006](../adr/0006-community-first-fully-open-source.md) (Community first, fully open source) change editions, flavors and roadmap. B16 (pricing/licence enforcement) is now about the later commercial model only.
 >
-> **Status update (same day):** A1–A6 and B1–B5 are **resolved** (section D); B6–B10 are **designed** (section E). B11–B22 remain open.
+> **Status update (same day):** A1–A6 and B1–B5 are **resolved** (section D); B6–B10 are **designed** (section E). B11, B12, B15 and B17 are now designed or resolved, and B16 is deferred (2026‑12‑21). B13, B14 and B18–B22 remain open.
 >
-> Priority: **P0** = fix in the design before P1 build starts · **P1** = design during the P1 build · **P2** = before Marketplace launch · **Later** = backlog
+> Priority: **P0** = fix in the design before P1 build starts · **P1** = design during the P1 build · **P2** = before the Community public beta · **Later** = backlog
 
 ## A. Inconsistencies between docs
 
@@ -14,10 +14,10 @@
 |---|---|---|---|---|
 | A1 | Four separate roadmaps that disagree (01 P1 = "local Docker sandbox"; 04 P1 = AgentCore Runtime; 02 says self‑hosted in P1) | 01 §11, 02 §6, 03 §7, 04 §5 | Keep **one** roadmap doc (`roadmap.md`); others link to it | ✅ [roadmap.md](roadmap.md) created; other docs link to it |
 | A2 | Edition table implies Community is usable from day one, but ADR‑0002 moves it to P3 | 03 §2 | Add an "available from" row | ✅ "Available from" row added to 03 §2 |
-| A3 | Starter profile uses Aurora Serverless v2; the agreed default is RDS PostgreSQL for Starter, Aurora for Standard/Enterprise, standard Postgres 15+ only in code | 03 §4 | Update sizing table and service table | ✅ 03 sizing/service tables updated; [ADR-0003](../adr/0003-single-postgres-database.md) |
+| A3 | Starter profile uses Aurora Serverless v2; the agreed default is RDS PostgreSQL for Starter, Aurora for Standard/Enterprise, standard Postgres 15+ only in code | 03 §4 | Update sizing table and service table | ✅ Fixed at the time; since replaced by DynamoDB ([ADR-0009](../adr/0009-dynamodb-records-and-ledger.md)) |
 | A4 | 01 tech stack still says "Docker locally" sandboxes and generic runner pods | 01 §5, §9 | Point to 04 provider map | ✅ 01 §5 and §9 point to the 04 provider map |
 | A5 | 02 capability IDs (F1…X) aren't mapped to the 12 Core pillars in 04; two overlapping taxonomies | 02 vs 04 | Add a pillar column to 02 or merge the overlapping sections into 04 | ✅ Mapping table added to 02 (before §3) |
-| A6 | Agreed in discussion but not written down: Human Feedback Loop, Evaluation moved to Trust plus expanded evals, "why one Postgres" | 04 | Write them into 04 (+ ADR‑0003 for the database) | ✅ 04 §3.10 (Evaluation, moved to Trust), §3.13 (Feedback Loop); ADR-0003 |
+| A6 | Agreed in discussion but not written down: Human Feedback Loop, Evaluation moved to Trust plus expanded evals, "why one Postgres" | 04 | Write them into 04 (+ ADR‑0003 for the database) | ✅ 04 §3.10 (Evaluation, moved to Trust), §3.13 (Feedback Loop); ADR-0003, since replaced by [ADR-0009](../adr/0009-dynamodb-records-and-ledger.md) |
 
 ## B. Gaps in the design
 
@@ -35,23 +35,23 @@
 
 | # | Gap | Proposed direction |
 |---|---|---|
-| B6 | **Concurrency and conflicts:** parallel coder agents editing the same files; two Work Items on the same repo; two deploys to one environment | Planner assigns file/module ownership per task; merge agent + rebase loop; repo‑level work queue; environment **deploy locks** in Temporal |
-| B7 | **Reroute after deploy.** Reroute marks downstream artifacts stale, but what if they're already deployed? | Reroute past the Deploy stage creates a new Work Item (fix forward) or triggers rollback; never silently changes deployed state |
-| B8 | **Review fatigue.** Human approval at all 12 gates for every Work Item will become the bottleneck | Review‑packet quality (short summary first), batching of low‑risk gates, delegation, SLA metrics, and *measured* risk‑based relaxation once eval data supports it |
+| B6 | **Concurrency and conflicts:** parallel coder agents editing the same files; two Work Items on the same repo; two deploys to one environment | Planner assigns file/module ownership per task; merge agent + rebase loop; repo‑level work queue; environment **deploy locks** in the orchestrator |
+| B7 | **Reroute after deploy.** Reroute marks downstream artifacts stale, but what if they're already deployed? | Reroute after a deployment creates a new Work Item (fix forward) or triggers rollback; never silently changes deployed state |
+| B8 | **Review fatigue.** Human approval at every gate for every Work Item (12 gates at the time) will become the bottleneck | Review‑packet quality (short summary first), batching of low‑risk gates, delegation, SLA metrics, and *measured* risk‑based relaxation once eval data supports it |
 | B9 | **Failure handling:** model outage, throttling, budget exhausted mid‑stage, agent stuck in loops, partial infra apply | Defined failure states per stage; pause‑and‑notify on budget; loop and stall detection; IaC apply always followed by state reconciliation; documented recovery playbooks |
 | B10 | **Monorepos and multi‑repo systems** (microservices across repos, shared libraries, cross‑repo changes) | Project can link multiple repos; Planner tasks carry a repo; coordinated PRs merged together |
 
-### P2: before Marketplace launch
+### P2: before the Community public beta
 
 | # | Gap | Proposed direction |
 |---|---|---|
-| B11 | **Database migrations and data changes in the *built* apps:** schema changes, backfills, irreversible changes | Migration artifacts are a separate gated item: expand/contract pattern by default, dry run on a staging copy, explicit human approval for destructive changes, a rollback plan required |
-| B12 | **Application secrets and config for the built apps** (per environment), separate from factory secrets | Cloud Pack defines the app secret store (Secrets Manager, Key Vault, Secret Manager); agents create references, never values; humans or a vault set values |
-| B13 | **Upgrading the factory in customer accounts:** new Marketplace versions, schema migrations, in‑flight durable executions, pack version pinning | Versioned upgrade path (N‑1 → N), Temporal workflow versioning, projects pin pack versions, upgrade pre‑checks and rollback |
+| B11 | **Database migrations and data changes in the *built* apps:** schema changes, backfills, irreversible changes | ✅ **Designed** in [12 §2](12-solo-migrations-secrets.md): classified migrations, expand then contract, dry run, person approves destructive changes |
+| B12 | **Application secrets and config for the built apps** (per environment), separate from factory secrets | ✅ **Designed** in [12 §3](12-solo-migrations-secrets.md): agents write references, never values |
+| B13 | **Upgrading the factory in customer accounts:** new versions, schema migrations, in‑flight durable executions, pack version pinning | **Open (P3).** Direction: running executions stay on their published Lambda version ([ADR-0007](../adr/0007-orchestration-lambda-durable-functions.md)), projects pin pack versions, database upgrades have pre‑checks and rollback (N‑1 → N) |
 | B14 | **Supportability:** we can't see inside customer accounts | Support bundle export (redacted logs, config, versions), health dashboard, opt‑in diagnostics telemetry |
-| B15 | **Existing customer CI/CD:** many already have GitHub Actions, Jenkins, Argo CD | Decide the "integrate vs replace" rule: default to **integrate** (the factory triggers and reads their CI; Cloud Pack can deploy via their GitOps) |
-| B16 | **Pricing and metering definition:** what is counted, and how licence checks behave offline or when expired | Short pricing ADR; behaviour on expiry: read‑only, never break running production apps |
-| B17 | **Small teams and solo users:** two‑person rules and role separation can't work with one person | Policy profile "solo" with explicit self‑approval and audit marking; Enterprise guardrails can forbid it |
+| B15 | **Existing customer CI/CD:** many already have GitHub Actions, Jenkins, Argo CD | ✅ **Resolved:** integrate, don't replace. Customer CI results feed the gates ([11 §5](11-code-to-build.md)) |
+| B16 | **Pricing and metering definition:** what is counted, and how licence checks behave offline or when expired | ⏸ **Deferred to P4** with the commercial model. The Community edition has no licence checks ([ADR-0006](../adr/0006-community-first-fully-open-source.md)) |
+| B17 | **Small teams and solo users:** two‑person rules and role separation can't work with one person | ✅ **Designed** in [12 §1](12-solo-migrations-secrets.md): `solo` policy profile, moved to P1 |
 
 ### Later
 
@@ -72,7 +72,7 @@
 
 | # | Resolved in |
 |---|---|
-| B1 Local flavor | [04 §1–2](04-platform-core.md): `local` flavor added beside `agentcore` and `oss` |
+| B1 Local flavor | [04 §1–2](04-platform-core.md): `local` flavor added beside `agentcore` |
 | B2 Existing codebases | [01 §3a](01-architecture.md): Onboarding pipeline + brownfield mode (also covers part of B15: integrate with existing CI/CD by default) |
 | B3 AWS limits in customer accounts | [03 §4](03-aws-deployment-and-distribution.md): installer pre‑flight checks |
 | B4 Factory threat model | [06-security-threat-model.md](06-security-threat-model.md) |
@@ -89,3 +89,9 @@ Designed in [08-p1-gaps-design.md](08-p1-gaps-design.md): concurrency and confli
 | B23 | How automatic sources (trackers, schedules, CVEs, alerts) become Work Items: triage, de‑duplication, limits, confirmation | ✅ Designed in [10-intake-and-triggers.md](10-intake-and-triggers.md) |
 | B24 | Any project without a matching Stack Pack | ✅ Generic fallback pack, [09 §6](09-stack-packs.md) |
 | B25 | How the four gates on one PR map to human approvals in GitHub; branch, merge and build flow | ✅ Designed in [11-code-to-build.md](11-code-to-build.md) |
+| B26 | The Feedback Ledger had a field to be filled in later, so it wasn't truly append‑only; and PostgreSQL was the last always‑on server | ✅ Fixed in [ADR-0009](../adr/0009-dynamodb-records-and-ledger.md) and [07 §5](07-domain-model.md) |
+| B27 | Twelve stages meant about eight approvals and many handoffs; the platform had parts the first release doesn't need | ✅ Simplified to four stages, with smaller changes, in [ADR-0010](../adr/0010-four-stages-and-simpler-platform.md) |
+| B28 | A person's answer to an escalation didn't go back to the agent; work could go in circles until the attempt limit; agents had no rule for when to ask | ✅ Designed in [01 §4](01-architecture.md) and [07 §2.2](07-domain-model.md). Ideas from [Kiro's software factory article](https://kiro.dev/blog/software-factory-human-attention/) |
+| B29 | A "fair scheduler" was mentioned but never designed | ✅ Work queue in [13 §2](13-scaling.md) |
+| B30 | GitHub rate limits were not covered, and the CodeBuild default of 1 build at a time was not checked | ✅ [13 §3](13-scaling.md) and pre‑flight checks in [03](03-aws-deployment-and-distribution.md) |
+| B31 | The 25 and 100+ agent targets had no test | ✅ Load test in [13 §5](13-scaling.md), one per phase |

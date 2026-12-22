@@ -1,6 +1,6 @@
 # Software Factory — Security Threat Model (v0.1 draft)
 
-> Scope: the factory itself (control plane, Platform Core, agents, packs), in the `agentcore` flavor first; notes for `oss` and `local` where they differ. The threat model of the *apps the factory builds* is the Security stage's job (01 §3, stage 7).
+> Scope: the factory itself (control plane, Platform Core, agents, packs), in the `agentcore` flavor first; notes for `local` where it differs. The threat model of the *apps the factory builds* is the job of the Security step in Build (01 §3).
 >
 > Related: [01](01-architecture.md) · [04 Platform Core](04-platform-core.md) · [05 review, gap B4](05-design-review.md)
 
@@ -14,8 +14,8 @@ The factory holds, in one place: **write access to source code**, **the ability 
 | Customer source code and artifacts | Git, S3 | IP theft; backdoors in products |
 | Cloud deploy credentials (STS roles) | Identity / STS | Takeover of customer environments |
 | SCM / tracker OAuth tokens | Token vault | Repo tampering, data theft |
-| Gate decisions and approvals | Postgres, audit store | Unreviewed changes reach production |
-| Policies, agent definitions, prompts, procedural memory | Git, Postgres, Memory | Every future agent run behaves differently |
+| Gate decisions and approvals | DynamoDB, audit store | Unreviewed changes reach production |
+| Policies, agent definitions, prompts, procedural memory | Git, DynamoDB, Memory | Every future agent run behaves differently |
 | Packs (Stack, Cloud, Tool, Agent) | Pack Registry | Supply‑chain compromise of every project using them |
 | Model inputs and outputs | Bedrock, traces | Leakage of code and secrets |
 | Audit log | S3 Object Lock | Loss of accountability and evidence |
@@ -34,7 +34,7 @@ flowchart LR
   subgraph CP[Control plane - trusted]
     API[API] --> Orch[Orchestrator] --> Gate[Gate Engine]
     Pol[Policy engine]
-    Ledger[(Postgres)]
+    Ledger[(DynamoDB)]
   end
   subgraph EX[Execution - semi-trusted, assume compromised]
     Sess[Agent session / sandbox]
@@ -62,9 +62,9 @@ Likelihood/Impact: H/M/L. Pillar numbers refer to [04](04-platform-core.md).
 | # | Threat | L / I | Mitigations | Pillars |
 |---|---|---|---|---|
 | T1 | **Prompt injection** via repo files, issues, PR comments, dependency READMEs or web pages makes an agent exfiltrate data or insert malicious code | H / H | Untrusted content marked as data in context; tool allow‑lists per stage; Cedar check on every tool call; egress allow‑list; all code changes pass gates with an independent AI reviewer + human; secrets never in context | 4, 5, 8, 9 |
-| T2 | **Confused deputy:** agent uses tool credentials to do more than the requesting user may | M / H | Effective permission = agent ∩ delegating user ∩ stage policy; per‑run credentials; agents never see raw tokens | 7, 8 |
+| T2 | **Confused deputy:** agent uses tool credentials to do more than the requesting user may | M / H | Effective permission = agent ∩ delegating user ∩ step policy; per‑run credentials; agents never see raw tokens | 7, 8 |
 | T3 | **Secret exfiltration** via model output, commit content, logs or DNS/HTTP egress | M / H | Secrets injected only into tools, not prompts; redaction in traces and logs; secret scanning on every diff; egress allow‑list; no general internet from sessions | 2, 4, 11 |
-| T4 | **Sandbox escape** or cross‑run contamination | L / H | microVM‑isolated sessions (`agentcore`); gVisor/Kata (`oss`); fresh session per run; no shared writable storage; `local` documented as not production‑safe | 2 |
+| T4 | **Sandbox escape** or cross‑run contamination | L / H | microVM‑isolated sessions (`agentcore`); fresh session per run; no shared writable storage; `local` documented as not production‑safe | 2 |
 | T5 | **Malicious or compromised pack** (Stack/Cloud/Tool/Agent) | M / H | Signed packs (cosign) with publisher identity; version pinning per project; private registry by default; pack review gate before install; tools from packs run with the pack's declared, reviewed permissions only | 4, 9 |
 | T6 | **Memory poisoning:** injected "facts" or rules change future agent behaviour | M / H | Memories record their source; memories from untrusted content are never promoted automatically; procedural rules need human approval; conflict detection; easy delete | 6, 9 |
 | T7 | **Approval bypass or spoofing:** forged approvals, self‑approval through an agent, approving via a compromised chat integration | M / H | Approvals only through authenticated channels and signed callbacks; the requester cannot approve their own prod change; agents have no approve permission at all; deploy tools require a gate token issued by the Gate Engine | 7, 9 |

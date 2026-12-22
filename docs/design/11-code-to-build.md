@@ -1,30 +1,30 @@
 # Software Factory — From Code to Build: Branches, Pull Requests and Builds (v0.1 draft)
 
-> Covers stages 5–9 (Implementation → Testing → Security → Code Review → Build & Package) on GitHub. Related: [01 stages and gates](01-architecture.md) · [04 Tools, Identity, Policy](04-platform-core.md) · [07 domain model](07-domain-model.md) · [08 concurrency](08-p1-gaps-design.md) · [09 Stack Packs](09-stack-packs.md)
+> Covers the **Build** stage and the packaging step of **Ship** on GitHub. Related: [01 stages and gates](01-architecture.md) · [04 Tools, Identity, Policy](04-platform-core.md) · [07 domain model](07-domain-model.md) · [08 concurrency](08-p1-gaps-design.md) · [09 Stack Packs](09-stack-packs.md) · [ADR-0010](../adr/0010-four-stages-and-simpler-platform.md)
 
 ## 1. Summary
 - Agents work on **branches**, never on `main`.
-- Each Work Item produces **one pull request**. The PR is the review packet, and its checks show every gate.
-- Stages 5–8 all work on **the same PR**. People approve **in GitHub**, normally **once**, after the automatic checks of Implementation, Testing and Security pass.
+- Each Work Item produces **one pull request**. The PR is the review packet, and its checks show every step.
+- The whole Build stage works on **the same PR**. People approve **in GitHub**, normally **once**, after the code, test, security and AI review checks pass.
 - Only an approved, gated PR can merge, through a **merge queue**.
-- **Build** runs on the merged commit: CodeBuild → image + SBOM + signature → ECR → scan.
+- **Packaging** (the first step of Ship) runs on the merged commit: CodeBuild → image + SBOM + signature → ECR → scan.
 
 ```mermaid
 sequenceDiagram
-  participant C as Coder agents<br/>(AgentCore sessions)
+  participant C as Coder agent<br/>(AgentCore sessions)
   participant G as AgentCore Gateway<br/>+ Cedar + Identity
   participant GH as GitHub
   participant CR as Check runner<br/>(CodeBuild or customer CI)
   participant F as Factory<br/>(durable functions + Gate Engine)
   participant H as Person
-  participant B as Build<br/>(CodeBuild → ECR)
+  participant B as Package<br/>(CodeBuild → ECR)
 
-  C->>G: push wi/<id>/t-n (token never seen by agent)
+  C->>G: push wi/<id> (token never seen by agent)
   G->>GH: push allowed only to wi/*
-  F->>GH: merge tasks into wi/<id>, open PR → main
+  F->>GH: open PR → main
   GH->>CR: run checks
   CR-->>GH: lint, types, tests, scans (check results)
-  F->>GH: gate checks + AI review comments
+  F->>GH: step checks + AI review comments
   H->>GH: Approve / Request changes
   GH-->>F: webhook → callback → Feedback Ledger
   F->>GH: merge via merge queue (gate token)
@@ -40,8 +40,8 @@ sequenceDiagram
 ```
 main                                   protected; only the factory GitHub App merges, via merge queue
  └─ wi/<work-item-id>                  Work Item branch; the PR comes from here
-     ├─ wi/<id>/t-1, t-2, …            one per coder task (parallel work, 08 §1.1)
-     ├─ wi/<id>/integration            hotspot files (lockfiles, migrations, registries)
+     ├─ wi/<id>/t-1, t-2, …            only for parallel work on large items (08 §1.1)
+     ├─ wi/<id>/integration            only for parallel work: hotspot files (lockfiles, migrations)
      └─ wi/<id>/rework-<n>             optional, for large rework; merged back into wi/<id>
 ```
 - Coder agents commit **work in progress** frequently, so a crashed session resumes from the last commit (08 §4).
@@ -67,15 +67,16 @@ when { context.gate_token.valid && context.gate_token.pr == resource.pr };
 Other denied actions for agents: force‑push, deleting branches they don't own, changing branch protection, approving PRs, editing workflow files under `.github/workflows/` (unless the Work Item is explicitly about CI and policy allows it).
 
 ## 4. The pull request
-Opened by the factory **GitHub App** when the merge step has combined all task branches into `wi/<id>` and the Implementation agent's own checks pass.
+Opened by the factory **GitHub App** when the task plan is done on `wi/<id>` and the coder agent's own checks pass.
 
 **PR description = review packet** (08 §3.2):
 1. Summary (5 lines), linked stories and acceptance criteria
-2. Risk score and why
-3. What the AI reviewer flagged and what it found fine
-4. "Look here first" (3–5 locations)
-5. New dependencies, migrations, contract changes (flagged)
-6. Links: Work Item, design, trace, cost so far
+2. Choices the agent made, with the alternatives
+3. Risk score and why
+4. What the AI reviewer flagged and what it found fine
+5. "Look here first" (3–5 locations)
+6. New dependencies, migrations, contract changes (flagged)
+7. Links: Work Item, design, trace, cost so far
 
 **Labels:** `factory`, Work Item type, risk level, `generic-pack` when the fallback pack is used.
 
@@ -86,37 +87,38 @@ The agent's own runs inside its sandbox are for fast feedback. **The checks on t
 |---|---|---|
 | **New (greenfield)** | **Factory check runner:** a CodeBuild project per installation, running the Stack Pack commands in the Stack Pack image | Posts results as GitHub **check runs** |
 | **Existing (brownfield)** | **Customer's own CI** (GitHub Actions, Jenkins, etc.), unchanged | Reads check runs/statuses via the GitHub App; maps them to gate checks in the project overlay |
-| **Either** | Factory **gate checks**: one check run per gate, e.g. `softwarefactory/gate-implementation`, `…/gate-testing`, `…/gate-security`, `…/gate-review` | Written by the Gate Engine |
+| **Either** | Factory checks: one per step (`softwarefactory/code`, `…/tests`, `…/security`, `…/ai-review`) and one for the whole gate, `softwarefactory/gate-build` | Written by the Gate Engine |
 
-A gate check is **green** when that gate's Layer 1 checks and AI review pass, **pending** while waiting, and **red** with a summary when rework is needed.
+A step check is **green** when that step passes, **pending** while it runs, and **red** with a summary when rework is needed. `gate-build` turns green only when **all** step checks are green on the current commit **and** the required people have approved.
 
 **Flaky tests:** a failed test that passes on one automatic re‑run is marked *flaky* (visible in the check summary and tracked as a metric), not silently ignored.
 
-## 6. Mapping gates to human approvals in GitHub
-Stages 5–8 share one PR. Asking a person to approve the same PR four times would cause review fatigue, so the default groups them:
+## 6. One gate, one approval in GitHub
+Build has one gate. Its steps report separately, so people can see what passed.
 
-| Gate | Default human approval | Shown as |
+| Step | Checked by | Shown as |
 |---|---|---|
-| Implementation (5) | **Grouped** into the PR approval | Check `gate-implementation` |
-| Testing (6) | **Grouped** into the PR approval | Check `gate-testing` |
-| Security (7) | **Grouped**, unless a security trigger fires (below) | Check `gate-security` |
-| Code Review (8) | **The PR approval itself** | GitHub review "Approve" + check `gate-review` |
+| Code | Lint, types, compile, secret scan | Check `code` |
+| Test | Tests, coverage, acceptance criteria | Check `tests` |
+| Security | SAST, dependency, licence and infrastructure code scans | Check `security` |
+| Review | Independent AI reviewer | Check `ai-review` + comments |
+| **Gate** | **A person** | GitHub review "Approve" → check `gate-build` |
 
 **How it works**
-1. The factory requests a human review **only once** gates 5–7 are green (or have no blocking findings), so the person reviews a complete, tested, scanned change.
-2. **One GitHub approval** from a code owner passes the grouped gates and the Code Review gate together. The Feedback Ledger records one decision covering all four gates, with the mode `human_approval`.
+1. The factory requests a human review **only when** all four step checks are green (or have no blocking findings), so the person reviews a complete, tested, scanned change.
+2. **One GitHub approval** from a code owner passes the gate. The Feedback Ledger records one decision, with the mode `human_approval`.
 3. **Extra approvals required by policy** are requested as additional GitHub reviewers:
-   - a **security reviewer** when the change touches `auth/**`, `payments/**`, `crypto/**`, adds dependencies with known issues, or the Security gate has non‑blocking high findings
+   - a **security reviewer** when the change touches `auth/**`, `payments/**`, `crypto/**`, adds dependencies with known issues, or the security check has non‑blocking high findings
+   - a **platform engineer** when the change touches infrastructure code
    - a **second approver** for high‑risk changes
    - a **DBA / data owner** for migrations
-4. **Request changes** at any point sends the comments to the agent of the stage they concern (by category and location). New commits land on the same PR; affected gate checks re‑run; the person is re‑requested when green again.
+4. **Request changes** sends the comments to the agent of the step they concern (by category and location). New commits land on the same PR and affected checks re‑run first. **All checks must be green on the new commit** before the person is asked again. Earlier approvals don't carry over to new commits.
 5. **Reroute** (e.g. "this is a design problem") is done with a PR comment command `/factory reroute design "<reason>"` or in the Console; the PR is closed with a link to the rerouted Work Item.
 
 **Policy**
 ```yaml
 pr_gates:
-  group: [implementation, testing, security, review]
-  request_human_review_when: [implementation, testing, security]   # all green
+  request_human_review_when: [code, tests, security, ai-review]   # all green
   approvals:
     default: { count: 1, from: codeowners }
     extra:
@@ -124,28 +126,30 @@ pr_gates:
         require: { role: security-reviewer }
       - when: { risk_score_gte: high }
         require: { count: 2 }
+      - when: { touches: [infra/**] }
+        require: { role: platform-engineer }
       - when: { migration: true }
         require: { role: data-owner }
-  allow_self_approval: false        # the Work Item requester cannot be the only approver
+  allow_self_approval: false        # the requester cannot be the only approver (true in the solo profile, 12 §1)
 ```
-Org guardrails can switch grouping off (one approval per gate) for regulated projects.
+Regulated projects can require a separate security approval on every PR.
 
 ## 7. Merging
 **Branch protection on `main`** (set up by onboarding, checked by pre‑flight):
 - Require PRs; no direct pushes; no force‑push.
-- Required checks: `softwarefactory/gate-review` (which only turns green after all grouped gates pass **and** the required human approvals exist) plus the project's own required checks.
-- Required approvals: per policy (default 1, code owners).
+- Required checks: `softwarefactory/gate-build` (green only when every step check passes **and** the required human approvals exist) plus the project's own required checks.
+- Required approvals: per policy (default 1, code owners). New commits dismiss old approvals.
 - **Merge queue** enabled; only the factory GitHub App (and optionally admins) can merge.
 
 **Merge step**
 1. The Gate Engine issues a short‑lived **gate token** for the PR.
-2. The merge step adds the PR to the **merge queue**; checks re‑run against the latest `main`.
+2. The merge step adds the PR to the **merge queue**; the full set of checks runs against the latest `main`.
 3. On success GitHub merges (squash by default, keeping the Work Item trailers); the merged commit SHA is recorded on `code.change`.
-4. If the queue run fails because `main` moved, the factory rebases and re‑runs; a non‑trivial conflict re‑opens the Implementation gate (08 §1.2).
+4. If the queue run fails because `main` moved, the factory rebases and re‑runs; a non‑trivial conflict re‑opens the Build gate (08 §1.2).
 
 Multi‑repo Work Items use a **change set**: all PRs must be approved and green before any merges, in dependency order (08 §5.3).
 
-## 8. Build (stage 9)
+## 8. Packaging (first step of Ship)
 Triggered by the merge event for the Work Item's commit SHA.
 
 | Step | Service |
@@ -155,21 +159,21 @@ Triggered by the merge event for the Work Item's commit SHA.
 | Sign image and attach provenance | cosign, keys in **KMS** (or AWS Signer) |
 | Push | **ECR** (immutable tags: `<sha>`; plus Work Item tag) |
 | Scan | **ECR image scanning** (Amazon Inspector) |
-| Record | `build.artifact`: image digest, SBOM, provenance, scan result → Postgres + S3 |
+| Record | `build.artifact`: image digest, SBOM, provenance, scan result → DynamoDB + S3 |
 
-**Build gate (Layer 1):** build succeeded, image signed, no critical vulnerabilities (policy may allow time‑limited waivers). In the default mode a person approves the Build gate; for low‑risk projects this is a typical candidate for `human_on_exception` once eval data supports it.
+**Checks:** build succeeded, image signed, no critical vulnerabilities (policy may allow time‑limited waivers). Packaging has no approval of its own. If a check fails, Ship stops. Results appear in the release approval.
 
-The Build agent (fast model) is only involved when something fails: it reads the logs, explains the failure in the gate packet, and proposes or makes the fix through a new Work Item commit.
+The Release Agent (fast model) is only involved when something fails: it reads the logs, explains the failure, and proposes a fix. A code fix goes back through Build as a new pull request.
 
 ## 9. Where it runs in each flavor
-| Part | `agentcore` (AWS) | `local` | `oss` |
-|---|---|---|---|
-| Agent sessions | AgentCore Runtime | Docker | k8s + gVisor |
-| Git tools and token | AgentCore Gateway + Identity | Our MCP gateway + file vault | Our MCP gateway + OpenBao |
-| Check runner | CodeBuild | Docker on the laptop | k8s Jobs |
-| Image build | CodeBuild → ECR | Local BuildKit → local registry | BuildKit Jobs → any OCI registry |
-| Signing keys | KMS / AWS Signer | Local key (dev only) | KMS‑compatible or OpenBao |
-| SCM | GitHub (P1); GitLab, Bitbucket later | Same | Same |
+| Part | `agentcore` (AWS) | `local` |
+|---|---|---|
+| Agent sessions | AgentCore Runtime | Docker |
+| Git tools and token | AgentCore Gateway + Identity | Our MCP gateway + file vault |
+| Check runner | CodeBuild | Docker on the laptop |
+| Image build | CodeBuild → ECR | Local BuildKit → local registry |
+| Signing keys | KMS / AWS Signer | Local key (dev only) |
+| SCM | GitHub (P1); GitLab, Bitbucket later | Same |
 
 ## 10. Security notes
 - GitHub App with **least privilege**: contents (read/write on `wi/*` via policy), pull requests, checks, statuses; no admin rights.
@@ -181,6 +185,6 @@ The Build agent (fast model) is only involved when something fails: it reads the
 ## 11. Roadmap
 | Phase | Capabilities |
 |---|---|
-| **P1** | Branch model; push via Gateway with Cedar; PR with review packet; checks run by the factory runner; gate checks; one grouped human approval; merge via the GitHub App (merge queue optional) |
-| **P2** | Build stage (CodeBuild, SBOM, signing, ECR, scanning); merge queue required; customer CI integration (brownfield); extra approvals by policy; `/factory` PR commands; change sets |
-| **P3** | GitLab/Bitbucket; per‑gate approvals switch for regulated projects; flaky‑test management |
+| **P1** | One branch and one coder per Work Item; push via Gateway with Cedar; PR with review packet; checks run by the factory runner; step checks and `gate-build`; one human approval; merge via the GitHub App (merge queue optional) |
+| **P2** | Ship: packaging (CodeBuild, SBOM, signing, ECR, scanning); parallel coders for large work; merge queue required; customer CI integration (brownfield); extra approvals by policy; `/factory` PR commands; change sets |
+| **P3** | GitLab/Bitbucket; separate security approval for regulated projects; flaky‑test management |

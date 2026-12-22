@@ -28,7 +28,7 @@ Plain Lambda functions alone can't orchestrate: one invocation can't wait days f
 2. **Plain Lambda functions** handle short jobs: webhooks, Context Engine, gate checks, callback senders.
 3. **Step Functions is not used for now.** It stays an option for visual, cross‑service workflows if needed later.
 4. **Orchestration becomes a provider interface** like the other pillars. `agentcore` uses durable functions; `local` uses the same code under SAM local; the future non‑AWS `oss` flavor chooses its own orchestrator (Temporal remains a candidate there).
-5. **Postgres no longer stores workflow state**; it keeps platform records and the Feedback Ledger (ADR‑0003 updated).
+5. **Postgres no longer stores workflow state**; platform records and the Feedback Ledger later moved to DynamoDB ([ADR-0009](0009-dynamodb-records-and-ledger.md)).
 
 ## How the main patterns map
 | Need | Durable functions pattern |
@@ -37,7 +37,7 @@ Plain Lambda functions alone can't orchestrate: one invocation can't wait days f
 | Agent run in AgentCore Runtime | Step starts an async agent run and passes a callback id; the run's completion handler calls `SendDurableExecutionCallbackSuccess` |
 | Human approval in GitHub | Callback id stored with the gate; GitHub review webhook Lambda resumes it |
 | Parallel coders | `map` / `parallel` over the Planner's tasks |
-| Deploy lock, one‑at‑a‑time intake per correlation key | Lease row in Postgres (conditional insert with expiry) taken in a step; released in a step |
+| Deploy lock, one‑at‑a‑time intake per correlation key | Lease in DynamoDB (conditional write with expiry) taken in a step; released in a step |
 | In‑flight runs keep their code version | Start executions on a published **version or alias** (verify behaviour in the spike) |
 | Long pipelines | Child durable executions per stage if a Work Item nears 30,000 operations or 100 MB |
 
@@ -48,4 +48,4 @@ Plain Lambda functions alone can't orchestrate: one invocation can't wait days f
 - ⚠️ Handler code is replayed on resume, so it must be **deterministic** (same rule as Temporal); enforce with lint rules and tests.
 - ⚠️ Per‑execution limits (30,000 operations, 100 MB) require passing references and splitting long pipelines.
 - ⚠️ Region support and maximum wait/callback behaviour must be confirmed in the AgentCore spike (not fully stated in the docs read).
-- ⚠️ With Temporal gone, EKS mainly hosts the API and Console. **Open question:** move the control plane to Lambda + API Gateway or ECS Fargate (separate ADR).
+- With Temporal gone, EKS is no longer needed on AWS: see [ADR-0008](0008-control-plane-lambda-api-gateway.md).

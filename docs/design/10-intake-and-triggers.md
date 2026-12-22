@@ -17,7 +17,7 @@
 | GitHub issues and PR comments | GitHub App webhook (label `factory`, or `/factory …` command) | Feature, bug, fix | **P1** |
 | Console and Slack/Teams | Built in / chat app | Any | P3 |
 | Jira, Linear, Azure Boards | Webhook + two‑way sync | Feature, bug | P2 |
-| Schedules | EventBridge Scheduler (`agentcore`) / cron (`local`, `oss`) | Dependency or runtime upgrade, re‑baseline | P2 |
+| Schedules | EventBridge Scheduler (`agentcore`) / cron (`local`) | Dependency or runtime upgrade, re‑baseline | P2 |
 | Security feeds | CVE / advisory feed matched against SBOMs | Security patch | P2 |
 | Monitoring and incidents | CloudWatch alarms, PagerDuty, Datadog webhooks | Incident fix | P3 |
 | User feedback | Support/feedback tool webhooks or batch import | Feature request, bug | P4 |
@@ -48,7 +48,7 @@ flowchart LR
 | **5 Policy** | Checks per‑source **rate limits**, **budgets**, quiet hours, and which **confirmation rule** applies | Over limit → parked, owner notified |
 | **6 Confirm** | Depending on the rule: a person confirms (default for automatic sources), or the Work Item is created directly (e.g. a person's own CLI request, or sources an admin marked as trusted) | Confirmation happens in GitHub, Console or chat |
 
-The Work Item then enters the normal pipeline, starting at **Intake** (stage 1), where the Intake agent clarifies the brief. For small, well‑defined items (e.g. dependency bumps) the pipeline profile can skip ahead (08 §3.3).
+The Work Item then enters the normal pipeline, starting at **Define**, where the Product Agent clarifies the brief and writes the requirements. For small, well‑defined items (e.g. dependency bumps) the pipeline profile can start at Build (01 §3).
 
 ## 4. Trigger rules (configuration)
 Trigger rules map sources to Work Items. They are policy‑as‑code, versioned and gated like other policies.
@@ -100,20 +100,20 @@ Events don't only create work; they also **feed** work already in progress. Thes
 | Event | Delivered to |
 |---|---|
 | Human approval / changes / reroute (GitHub review, Console, chat) | The waiting gate |
-| CI results from external CI | The Testing or Build stage |
-| Deploy health and canary results | The Deploy stage |
+| CI results from external CI | The Build stage |
+| Deploy health and canary results | The Ship stage |
 | New comments on the original issue | The Work Item (added as context, as untrusted data) |
 | New correlated events (more alerts) | The Work Item's event list; may raise priority |
 
 ## 6. Where it runs
 
-| Part | `agentcore` (AWS) | `local` | `oss` |
-|---|---|---|---|
-| Webhook receiver | API endpoint on the factory API (behind ALB + WAF) | Factory API | Factory API |
-| Event bus | **EventBridge** (custom bus per installation) | In‑process bus | NATS/Kafka optional |
-| Schedules | **EventBridge Scheduler** | cron in the worker | Kubernetes CronJob |
-| Correlation, triage, policy | Durable execution per correlation key (an "intake workflow"), lease in Postgres | Same under SAM local | Flavor's orchestrator |
-| Storage | Intake Events in Postgres; raw payloads in S3 | Postgres + local disk | Postgres + object store |
+| Part | `agentcore` (AWS) | `local` |
+|---|---|---|
+| Webhook receiver | API endpoint on the factory API (API Gateway + WAF) | Factory API |
+| Event bus | **EventBridge** (custom bus per installation) | In‑process bus |
+| Schedules | **EventBridge Scheduler** | cron in the worker |
+| Correlation, triage, policy | Durable execution per correlation key (an "intake workflow"), lease in DynamoDB | Same under SAM local |
+| Storage | Intake Events in DynamoDB; raw payloads in S3 | DynamoDB Local + local disk |
 
 Because the intake workflow is keyed by correlation key (one lease per key), the factory ensures that events with the same key are processed one at a time. This makes de‑duplication reliable.
 

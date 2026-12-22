@@ -47,7 +47,7 @@ flowchart LR
 - The toolchain is fast and well defined: uv, ruff, pyright, pytest.
 - It runs naturally as a container on AWS (ECS Fargate or Lambda), matching the first Cloud Pack.
 
-**What it is used for in P1:** the walking skeleton runs Requirements → Design → Implementation for a FastAPI service. The pack supplies the scaffold, the sandbox image, the commands the Implementation agent runs, the conventions it follows and the rubrics the AI reviewer applies.
+**What it is used for in P1:** the walking skeleton runs Define → Design → Build for a FastAPI service. The pack supplies the scaffold, the sandbox image, the commands the coder agent runs, the conventions it follows and the rubrics the AI reviewer applies.
 
 ---
 
@@ -64,8 +64,7 @@ stack-python-fastapi/
 ├─ conventions.md            # coding standards → injected into agent context
 ├─ rubrics/
 │  ├─ design.yaml            # what the AI reviewer checks at the Design gate
-│  ├─ implementation.yaml    # … at the Implementation gate
-│  └─ testing.yaml
+│  └─ build.yaml             # … at the Build gate (code and tests)
 ├─ checks/
 │  └─ checks.yaml            # deterministic gate checks (Layer 1)
 ├─ detect.yaml               # how onboarding recognises this stack in an existing repo
@@ -92,14 +91,14 @@ provides:
   templates: { service: templates/service }
   commands: commands.yaml
   conventions: conventions.md
-  rubrics: { design: rubrics/design.yaml, implementation: rubrics/implementation.yaml, testing: rubrics/testing.yaml }
+  rubrics: { design: rubrics/design.yaml, build: rubrics/build.yaml }
   checks: checks/checks.yaml
   detect: detect.yaml
   tools: tools.yaml
 ```
 
 ### 3.2 `runtime/Dockerfile` (sandbox image)
-Built on the factory base image (agent runtime + MCP client), adding: Python 3.12, **uv**, git, ruff, pyright, pytest, pip‑audit. The same image runs as an **AgentCore Runtime** session (`agentcore`), a Docker container (`local`) or a k8s pod (`oss`). Pushed to ECR (AWS) or GHCR (public).
+Built on the factory base image (agent runtime + MCP client), adding: Python 3.12, **uv**, git, ruff, pyright, pytest, pip‑audit. The same image runs as an **AgentCore Runtime** session (`agentcore`) or a Docker container (`local`). Pushed to ECR (AWS) or GHCR (public).
 
 ### 3.3 `templates/service` (what a new project gets)
 ```
@@ -140,9 +139,9 @@ reports:                                         # where gates read results
 - Config through `settings.py`; secrets only by reference (never literals).
 - Tests: unit tests for domain logic, integration tests per endpoint; one test per acceptance criterion, named after its id (`test_S_1_AC_1_...`).
 
-### 3.6 `rubrics/implementation.yaml` (excerpt)
+### 3.6 `rubrics/build.yaml` (excerpt)
 ```yaml
-gate: implementation
+gate: build
 criteria:
   - id: correctness
     question: Does the change implement every linked acceptance criterion?
@@ -167,7 +166,7 @@ min_score: 0.8
 
 ### 3.7 `checks/checks.yaml` (gate Layer 1)
 ```yaml
-implementation:
+build:
   - { id: lint,      run: lint,      must: pass }
   - { id: types,     run: typecheck, must: pass }
   - { id: tests,     run: test,      must: pass }        # brownfield: no worse than baseline
@@ -211,15 +210,13 @@ flowchart TB
   ON[Onboarding: Discover/Configure] -.uses.-> D
   DES[Design stage] -.uses.-> V
   DES -.reviewed with.-> RB
-  PLAN[Planning] -.uses.-> V
-  IMP[Implementation agent] -.runs in.-> R
+  IMP[Build stage] -.runs in.-> R
   IMP -.scaffolds from.-> T
   IMP -.runs.-> C
   IMP -.follows.-> V
-  TST[Testing stage] -.runs.-> C
   G1[Gate Layer 1: automated] -.runs.-> K
   G2[Gate Layer 2: AI reviewer] -.scores with.-> RB
-  BLD[Build stage] -.runs package.-> C
+  SHP[Ship stage] -.runs package.-> C
 
   CTX[Context Engine] -.injects.-> V
 ```
@@ -228,12 +225,12 @@ flowchart TB
 |---|---|
 | Onboarding (existing repo) | `detect.yaml` to recognise the stack; `overlayHints` to adapt commands |
 | Design | `conventions.md` in context; `rubrics/design.yaml` for the AI reviewer; OpenAPI check |
-| Planning | Conventions (module layout) to split tasks and set `touches[]` |
-| Implementation | Sandbox from `runtime/`; scaffold from `templates/` for new projects; `commands` to lint, type‑check and test; conventions in context |
+| Design: plan | Conventions (module layout) to split tasks and set `touches[]` |
+| Build: code | Sandbox from `runtime/`; scaffold from `templates/` for new projects; `commands` to lint, type‑check and test; conventions in context |
 | Gate Layer 1 | `checks.yaml` |
 | Gate Layer 2 | `rubrics/*.yaml` |
-| Testing | `commands.test` / `coverage`; test naming rule maps tests to acceptance criteria |
-| Build | `commands.package` (run by the Build tool on CodeBuild/BuildKit) |
+| Build: test | `commands.test` / `coverage`; test naming rule maps tests to acceptance criteria |
+| Ship: package | `commands.package` (run on CodeBuild) |
 
 ---
 
@@ -250,7 +247,7 @@ flowchart LR
 ```
 
 - **Conformance suite** (`sf pack test`): scaffolds a sample service from the template, runs every command in the runtime image, checks that reports appear where `commands.yaml` says, validates rubrics and checks against their schemas, and runs detection against fixture repos.
-- **Pinning:** projects pin an exact pack version; a running pipeline keeps its version (07 §6).
+- **Pinning:** projects pin an exact pack version; a running pipeline keeps its version (07 §7).
 - **Overlays:** a project can override parts of a pack (e.g. coverage threshold, install command) in its own `pack-overlay.yaml`. Onboarding generates one for existing repos. Overlays are versioned with the project and changes are gated.
 - **Feedback ladder:** approved org rules can graduate into pack conventions, rubrics or checks (04 §3.13), released as a new pack version.
 - **Security:** packs are signed; tools a pack asks for are declared and reviewed before install (06, T5).
@@ -270,7 +267,7 @@ flowchart LR
 | Checks | Only stack‑neutral checks: confirmed build/test commands pass, secret scan, licence scan, diff size limits |
 | Detection | Always matches, with the lowest priority |
 
-**What stays the same:** the full pipeline, every gate, the AI reviewer and **human approval at every step**.
+**What stays the same:** the full pipeline, every gate, the AI reviewer and **human approval at every gate**.
 
 **What is weaker, and shown clearly:** fewer automated checks. Every review packet carries a banner "**Generic pack: limited automated checks**", and risk scoring treats these items as one level riskier, so in "human on exception" mode more items go to a person.
 

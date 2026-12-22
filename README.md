@@ -1,23 +1,45 @@
 # Software Factory
 
-**Open source platform where AI agents build software step by step, and people approve every step.**
+**Open source platform where AI agents build software step by step, and people approve every stage.**
 
-You describe an idea or point it at an existing repo. Agents write the requirements, design, code, tests, security checks and deployment, one stage at a time. Each stage ends at a **gate**: automated checks, then an independent AI reviewer, then a human who approves, asks for changes, or sends the work back. The factory learns from that feedback.
+You describe an idea or point it at an existing repo. Agents work through four stages: **Define, Design, Build and Ship**. Each stage ends at a **gate**: automated checks, then an independent AI reviewer, then a human who approves, asks for changes, or sends the work back. The factory learns from that feedback.
 
 ```
-idea ─► requirements ─► design ─► plan ─► code ─► test ─► security ─► review ─► build ─► infra ─► deploy
-            ✋            ✋        ✋       ✋       ✋        ✋          ✋         ✋        ✋        ✋
-                       ✋ = gate: automated checks → AI reviewer → human approval
+idea ─► Define ─► Design ─► Build ─► Ship ─► running app
+          ✋         ✋        ✋       ✋            │
+          ▲                                         │
+          └──────── alerts and new requests ────────┘
+
+✋ = gate: automated checks → AI reviewer → human approval
 ```
+
+| Stage | What agents do | What you approve |
+|---|---|---|
+| **Define** | Clarify the request, write requirements | What will be built |
+| **Design** | Architecture, API, task plan, cost | How it will be built |
+| **Build** | Code, tests, security scans, independent review | One pull request |
+| **Ship** | Package, set up infrastructure, deploy to staging | The production release |
 
 > **Status: design phase (P0).** No code yet. The design is in [`docs/`](docs/); the first working version (P1) comes next.
 
 ## Key ideas
 - **Any project, any cloud.** Stack Packs teach the factory a tech stack; Cloud Packs teach it a deployment target. A generic fallback pack covers everything else.
 - **Humans stay accountable.** Human approval at every gate by default; looser gate modes are opt‑in and governed.
-- **Runs in your AWS account.** Reference deployment uses Amazon Bedrock AgentCore, Bedrock (Claude), EKS, PostgreSQL and S3. Your code and data stay with you. A non‑AWS deployment flavor is planned.
+- **Runs in your AWS account.** Reference deployment uses Amazon Bedrock AgentCore, Bedrock (Claude), Lambda, API Gateway, DynamoDB and S3. Your code and data stay with you. Running outside AWS is possible later, but not planned yet.
 - **Enterprise features included.** SSO, multi‑tenancy, guardrails and compliance are part of the open source edition.
-- **Python** core, Lambda durable functions for pipelines, Cedar + OPA for policy, MCP for agent tools.
+- **Python** core, Lambda durable functions for pipelines, Cedar for access policy, MCP for agent tools.
+
+## Architecture on AWS
+![Software Factory on AWS](docs/diagrams/aws-architecture.svg)
+
+Editable source: [aws-architecture.drawio](docs/diagrams/aws-architecture.drawio)
+
+## How each stage works
+![The loop every stage runs](docs/diagrams/gate-loop.svg)
+
+Editable source: [gate-loop.drawio](docs/diagrams/gate-loop.drawio)
+
+**Every box has its own diagram:** see [all diagrams](docs/diagrams/README.md).
 
 ## Documentation
 | Doc | What it covers |
@@ -33,6 +55,8 @@ idea ─► requirements ─► design ─► plan ─► code ─► test ─�
 | [Stack Packs](docs/design/09-stack-packs.md) | How stacks plug in; the first pack (Python/FastAPI) |
 | [Intake and triggers](docs/design/10-intake-and-triggers.md) | Where ideas come from; how events become Work Items |
 | [Code to build](docs/design/11-code-to-build.md) | Branches, pull requests, approvals in GitHub, merge and build |
+| [Solo users, database changes, app secrets](docs/design/12-solo-migrations-secrets.md) | One‑person teams, safe migrations, secrets agents never see |
+| [Scaling](docs/design/13-scaling.md) | What limits us, the work queue, and the load test |
 | [Roadmap](docs/design/roadmap.md) | Phases P0–P4 |
 | [Decisions (ADRs)](docs/adr/) | Why we chose what we chose |
 | [Spikes](docs/spikes/) | Experiments that test risky assumptions (first: AgentCore) |

@@ -1,6 +1,6 @@
 # Software Factory — Architecture Design (v0.1 draft)
 
-> See also: [02-platform-capabilities.md](02-platform-capabilities.md) (platform capability map) · [03-aws-deployment-and-distribution.md](03-aws-deployment-and-distribution.md) (AWS hosting, Marketplace, open source) · [04-platform-core.md](04-platform-core.md) (Platform Core pillars, AgentCore and open source flavors) · [ADR-0001](../adr/0001-aws-hosting-marketplace-open-core.md) · [ADR-0002](../adr/0002-agentcore-first-provider-flavors.md) · [ADR-0003](../adr/0003-single-postgres-database.md) · [05 review](05-design-review.md) · [06 threat model](06-security-threat-model.md) · [07 domain model](07-domain-model.md) · [08 P1 gap designs](08-p1-gaps-design.md) · [09 Stack Packs](09-stack-packs.md) · [10 Intake and triggers](10-intake-and-triggers.md) · [11 Code to build](11-code-to-build.md) · [ADR-0004](../adr/0004-orchestration-temporal-on-kubernetes.md) · [ADR-0005](../adr/0005-python-core-language.md) · [ADR-0006](../adr/0006-community-first-fully-open-source.md) · [roadmap](roadmap.md)
+> See also: [02-platform-capabilities.md](02-platform-capabilities.md) (platform capability map) · [03-aws-deployment-and-distribution.md](03-aws-deployment-and-distribution.md) (AWS hosting, Marketplace, open source) · [04-platform-core.md](04-platform-core.md) (Platform Core pillars, AgentCore and open source flavors) · [ADR-0001](../adr/0001-aws-hosting-marketplace-open-core.md) · [ADR-0002](../adr/0002-agentcore-first-provider-flavors.md) · [ADR-0003](../adr/0003-single-postgres-database.md) · [05 review](05-design-review.md) · [06 threat model](06-security-threat-model.md) · [07 domain model](07-domain-model.md) · [08 P1 gap designs](08-p1-gaps-design.md) · [09 Stack Packs](09-stack-packs.md) · [10 Intake and triggers](10-intake-and-triggers.md) · [11 Code to build](11-code-to-build.md) · [12 Solo users, database changes, app secrets](12-solo-migrations-secrets.md) · [13 Scaling](13-scaling.md) · [ADR-0004](../adr/0004-orchestration-temporal-on-kubernetes.md) · [ADR-0005](../adr/0005-python-core-language.md) · [ADR-0006](../adr/0006-community-first-fully-open-source.md) · [ADR-0010](../adr/0010-four-stages-and-simpler-platform.md) · [roadmap](roadmap.md)
 
 ## 1. Vision
 
@@ -40,38 +40,56 @@ A platform that takes an idea for **any kind of project** (web app, API, mobile 
 
 ```mermaid
 flowchart LR
-  A[1 Intake] --> B[2 Requirements]
-  B --> C[3 Architecture & Design]
-  C --> D[4 Planning]
-  D --> E[5 Implementation]
-  E --> F[6 Testing]
-  F --> G[7 Security & Compliance]
-  G --> H[8 Code Review]
-  H --> I[9 Build & Package]
-  I --> J[10 Infra Provisioning]
-  J --> K[11 Deploy dev → staging → prod]
-  K --> L[12 Operate & Feedback]
-  L -.new work items.-> A
+  A[1 Define] --> B[2 Design]
+  B --> C[3 Build]
+  C --> D[4 Ship]
+  D --> E([Running app])
+  E -.alerts and new requests.-> A
 ```
 
-Each arrow is a gate.
+Each stage has one gate. Why four stages and not twelve: [ADR-0010](../adr/0010-four-stages-and-simpler-platform.md).
 
-| # | Stage | Agent | Key outputs | Automated checks (examples) |
-|---|---|---|---|---|
-| 1 | Intake | Intake Agent | Clarified problem statement, project type, constraints | Required fields present; questions resolved |
-| 2 | Requirements | Product Agent | PRD, user stories, acceptance criteria | Every story has testable criteria |
-| 3 | Architecture & Design | Architect Agent | Architecture doc, ADRs, diagrams, data model, API contracts, chosen Stack and Cloud Pack | Contracts are valid OpenAPI/AsyncAPI; ADR template complete; cost estimate within budget |
-| 4 | Planning | Planner Agent | Task breakdown (DAG), estimates | Every task traces to a story; no cycles |
-| 5 | Implementation | Coder Agents (parallel, one per task) | Code diffs on feature branches | Compiles; lint and format; no secrets |
-| 6 | Testing | Test Agent | Unit, integration and e2e tests; report | Tests pass; coverage ≥ threshold; acceptance criteria mapped to tests |
-| 7 | Security & Compliance | Security Agent | Threat model update, scan results | SAST, dependency/SCA, secret scan, IaC scan, licence check |
-| 8 | Code Review | Reviewer Agent (independent of the coder) | Review comments, verdict | Rubric score ≥ threshold; no unresolved blocking comments |
-| 9 | Build & Package | Build Agent | Container images or binaries, SBOM, signatures | Reproducible build; image scan; signed |
-| 10 | Infra Provisioning | Infra Agent | IaC changes and **plan diff** | `plan` succeeds; policy‑as‑code (OPA); drift check; cost delta |
-| 11 | Deploy | Release Agent | Deployment record per environment | Health checks, smoke tests, SLO canary analysis, automatic rollback |
-| 12 | Operate & Feedback | Ops Agent | Incident summaries, new Work Items | Alerts linked; feedback triaged |
+| # | Stage | Key outputs | A person approves |
+|---|---|---|---|
+| 1 | **Define** | Clarified problem, requirements, user stories, acceptance criteria | What we'll build, and how we'll know it's done |
+| 2 | **Design** | Architecture, ADRs, API contracts, chosen Stack and Cloud Pack, cost estimate, task plan | How we'll build it |
+| 3 | **Build** | One pull request with code, tests, scan results and review | The pull request |
+| 4 | **Ship** | Signed package, infrastructure plan, deployment record | The production release |
 
-Pipelines are **templates**: a "library" project skips stages 10–11; a "hotfix" Work Item starts at stage 5 with a shortened path. Existing codebases first go through the **Onboarding pipeline** (§3a).
+### Steps inside each stage
+Steps keep their own agent, tools, model and checks. A step has no human gate of its own.
+
+| Stage | Step | Agent | Automated checks (examples) |
+|---|---|---|---|
+| Define | Clarify | Product Agent | Required fields present; questions answered |
+| Define | Requirements | Product Agent | Every story has testable criteria |
+| Design | Architecture | Architect Agent | Contracts are valid OpenAPI/AsyncAPI; ADRs complete; cost within budget |
+| Design | Plan | Architect Agent | Every task traces to a story; no cycles |
+| Build | Code | Coder Agent (one by default, [08 §1.1](08-p1-gaps-design.md)) | Compiles; lint and format; no secrets |
+| Build | Test | Test Agent | Tests pass; coverage ≥ threshold; acceptance criteria mapped to tests |
+| Build | Security | Security Agent | SAST, dependency, secret, infrastructure code and licence scans |
+| Build | Review | Reviewer Agent (independent of the coder) | Rubric score ≥ threshold; no unresolved blocking comments |
+| Ship | Package | Release Agent, only when something fails | Reproducible build; image scan; signed |
+| Ship | Infrastructure | Infra Agent | Plan succeeds; infrastructure rules; drift check; cost change |
+| Ship | Deploy | Release Agent | Health checks, smoke tests, canary analysis, automatic rollback |
+
+**Ship's approval comes before the last environment** (normally production). Packaging and staging happen first, so the person approves something that already runs. Two cases stop earlier for a person: a **risky infrastructure plan** (deletes or replaces resources, widens access, or exceeds the cost limit) and a **destructive data change** ([12 §2](12-solo-migrations-secrets.md)).
+
+**Operate is not a stage.** It runs all the time: alerts, new vulnerabilities and user feedback go to [intake](10-intake-and-triggers.md) and become new Work Items.
+
+**Pictures of each stage:** [Define](../diagrams/stage-define.svg) · [Design](../diagrams/stage-design.svg) · [Build](../diagrams/stage-build.svg) · [Ship](../diagrams/stage-ship.svg) · [all diagrams](../diagrams/README.md)
+
+### Shorter paths
+Pipelines are **templates**:
+
+| Work | Path | Approvals |
+|---|---|---|
+| New project or feature | Define → Design → Build → Ship | 4 |
+| Small feature | Define and Design approved together → Build → Ship | 3 |
+| Hotfix or small bug | Build → Ship | 2 |
+| Library | Define → Design → Build → Ship (publishes the package, no infrastructure or deploy) | 4 |
+
+Every path includes Build with **all** its checks. Existing codebases first go through the **Onboarding pipeline** (§3a).
 
 ---
 
@@ -101,29 +119,19 @@ flowchart LR
 - **Do no harm:** baseline failures are known; a gate fails only if a change makes things *worse* than the baseline (new failures, lower coverage, new findings).
 - **Follow the existing conventions** (from step 4) over Stack Pack defaults; differences are recorded in the pack overlay.
 - **Integrate, don't replace:** by default the factory triggers and reads the customer's existing CI and deploy tooling (e.g. GitHub Actions, Argo CD) instead of introducing its own.
-- **Smaller changes:** the Planner keeps diffs small and isolated in risky areas; risky areas need stricter review.
+- **Smaller changes:** the task plan keeps diffs small and isolated in risky areas; risky areas need stricter review.
 - **Keep it fresh:** the code index and the architecture summary refresh on each merge; a scheduled re‑baseline catches drift.
 
 ---
 
 ## 4. Gate design (the heart of the system)
 
-```mermaid
-flowchart TD
-  S[Stage agent produces artifacts] --> A1[Layer 1: Deterministic checks]
-  A1 -- fail --> RW[Rework: findings fed back to stage agent]
-  A1 -- pass --> A2[Layer 2: AI reviewer agent]
-  A2 -- blocking findings --> RW
-  A2 -- pass --> H[Layer 3: Human review]
-  H -- approve --> N[Next stage]
-  H -- request changes --> RW
-  H -- reject --> X[Stop / back to an earlier stage]
-  RW --> S
-  RW -- "> N attempts" --> ESC[Escalate to a human]
-```
+![The loop every stage runs: an agent works, automatic checks and a separate AI reviewer check the result, then a person approves. Failed work is tried again up to 3 times. If tries run out, the work goes in circles, or a choice is hard to undo, a person decides, and the answer becomes a rule for the next try](../diagrams/gate-loop.svg)
+
+Editable source: [gate-loop.drawio](../diagrams/gate-loop.drawio). It shows the default mode, where a person reviews every item. The person reviewing can also send the work back to an earlier stage, take it over or reject it.
 
 ### Layer 1: Deterministic checks
-Tool‑based and objective: tests, linters, scanners, schema validators, `terraform plan`, OPA policies, cost estimators. Fast and cheap, so they always run first.
+Tool‑based and objective: tests, linters, scanners, schema validators, `terraform plan`, infrastructure rules, cost estimators. Fast and cheap, so they always run first.
 
 ### Layer 2: AI review
 - A **separate reviewer agent**: different role prompt, no access to the producer's reasoning, and optionally a different model. This avoids rubber‑stamping its own work.
@@ -135,7 +143,7 @@ Tool‑based and objective: tests, linters, scanners, schema validators, `terraf
 - The reviewer sees a **review packet**: artifact diff, Layer 1 results, AI review findings, a risk summary, and links to traces.
 - Actions: **Approve**, **Request changes** (comments go back to the agent as instructions), **Reject**, **Take over** (a human edits directly).
 - Delivered where people already work: the factory console, GitHub/GitLab PR reviews, and Slack/Teams approval buttons.
-- **Role‑based:** e.g. Design needs an Architect, Infra needs a Platform engineer, prod Deploy needs a Release owner. Two‑person rule available for production.
+- **Role‑based:** e.g. Design needs an Architect, a risky infrastructure plan needs a Platform engineer, a production release needs a Release owner. Two‑person rule available for production.
 
 ### Gate modes
 Every gate runs in one of three modes, set by policy:
@@ -148,7 +156,7 @@ Every gate runs in one of three modes, set by policy:
 
 **Guardrails on modes**
 1. **Default is `human_approval` everywhere.** The other modes are opt‑in.
-2. **The org decides which modes each gate may use.** Some gates are fixed at `human_approval` and lower levels cannot loosen them: production deploys, destructive data migrations, changes to policies/rubrics/agent definitions, procedural memory rules, and waivers.
+2. **The org decides which modes each gate may use.** Some gates are fixed at `human_approval` and lower levels cannot loosen them: production releases, destructive data migrations, risky infrastructure plans, changes to policies/rubrics/agent definitions, procedural memory rules, and waivers.
 3. **Loosening a gate needs evidence and approval:** eval data showing AI reviewer and human agreement for that stage (04 §3.10), plus an org admin's approval. The change itself is audited.
 4. **Automatic step back** to a stricter mode after an incident, a human override, a rollback, or a change of agent or model version.
 5. **Mode is recorded on every decision**, so audits show which items no person saw.
@@ -157,7 +165,7 @@ Every gate runs in one of three modes, set by policy:
 ### Gate policy (policy‑as‑code, per project)
 ```yaml
 org_guardrails:
-  fixed_human_approval: [deploy.prod, data.migration.destructive, policy.change, agent.change, memory.procedural, waiver]
+  fixed_human_approval: [ship.release, infra.risky, data.migration.destructive, policy.change, agent.change, memory.procedural, waiver]
   allowed_modes: { default: [human_approval, human_on_exception], docs_update: [human_approval, human_on_exception, automated] }
 
 gates:
@@ -167,12 +175,18 @@ gates:
     ai_review: { required: true, min_score: 0.8 }
     human:     { approvers: 1, roles: [maintainer] }
     max_rework_loops: 3
+    going_in_circles:        # stop early and ask a person
+      same_finding_returns: 2
+      change_grows_beyond_plan: 2x
+    ask_first: [stored_data, public_contract, security, new_dependency, infrastructure, cost]
     sla_hours: 24            # remind, then escalate
   design:
     human: { approvers: 1, roles: [architect] }
-  deploy.prod:
+  ship.release:
     human: { approvers: 2, roles: [release-owner], separation_of_duties: true }
-  implementation:
+  infra.risky:               # an extra stop inside Ship, only when the plan is risky
+    human: { approvers: 1, roles: [platform-engineer] }
+  build:
     mode: human_on_exception          # opt-in example; requires evidence + admin approval
     exception_triggers:               # any one sends the item to a person
       - risk_score_gte: medium
@@ -189,16 +203,35 @@ gates:
 ```
 
 ### Gates on a pull request
-Stages 5–8 (Implementation, Testing, Security, Code Review) share one pull request. By default their human approvals are **grouped into one GitHub approval**, requested once the automatic checks pass, with extra approvers only where policy requires them. Details: [11 §6](11-code-to-build.md).
+The Build stage works on **one pull request**. Its steps (code, test, security, review) report as separate checks, and a person gives **one GitHub approval** once they're green. Policy adds approvers for risky changes. Details: [11 §6](11-code-to-build.md).
 
 ### Rework loop
-Findings are turned into a structured task for the stage agent. After `max_rework_loops` failed attempts, the gate escalates to a human instead of looping forever.
+Findings are turned into a structured task for the agent of the step they concern. Only affected steps re-run, for quick feedback. The full set of checks must then be green on the exact commit that merges.
+
+**When the loop stops and a person decides:**
+- `max_rework_loops` attempts have failed, or
+- the work is **going in circles**: the same blocking finding comes back after a fix, fixes undo each other, or the change grows far beyond the task plan.
+
+**The person's answer becomes a rule.** It's saved as a **decision** on the Work Item. The next try gets it as a fixed instruction, and the AI reviewer checks that it was followed. The attempt count starts again, but only once. If the loop stops again, the person takes over, reroutes or rejects.
+
+### Choices the agent may settle itself
+Stopping for every open question wastes people's time, so the test is **how hard the choice is to undo**:
+
+| Choice | Examples | What happens |
+|---|---|---|
+| **Easy to undo** with an ordinary code change | Internal structure, naming, a private helper | The agent picks one, and lists the choice and the alternative at the top of the review packet |
+| **Hard to undo** | Stored data, public APIs or events, security behaviour, new dependencies, infrastructure, cost above the limit | The agent stops and asks a person |
+
+- A choice already approved in Define or Design isn't asked again.
+- If it's unclear which kind a choice is, it counts as hard to undo.
+- The agent's own label isn't trusted. The Gate Engine also checks the paths and contracts that changed, and stops the work if a hard-to-undo choice was labelled easy.
+- This never skips a gate. The person still approves the stage and can reverse any listed choice.
 
 ---
 
 ## 5. System architecture
 
-> This is the logical view. Concrete providers per pillar (AgentCore, `local`, `oss`) are in [04-platform-core.md §2](04-platform-core.md); the AWS deployment is in [03](03-aws-deployment-and-distribution.md).
+> This is the logical view. Concrete providers per pillar (AgentCore, `local`) are in [04-platform-core.md §2](04-platform-core.md); the AWS deployment is in [03](03-aws-deployment-and-distribution.md).
 
 ```mermaid
 flowchart TB
@@ -212,7 +245,7 @@ flowchart TB
   subgraph Core[Factory Core]
     API[Factory API]
     Orch[Orchestrator - durable workflows]
-    GateEng[Gate Engine + Policy - OPA]
+    GateEng[Gate Engine + Policy]
     Reg[Pack Registry - Stack & Cloud Packs]
     Audit[Audit Log - append-only]
   end
@@ -224,7 +257,7 @@ flowchart TB
   end
 
   subgraph Data[State]
-    PG[(Postgres - metadata)]
+    PG[(DynamoDB - records, Feedback Ledger)]
     Git[(Project git repos - source of truth)]
     Obj[(Object store - logs, reports, packets)]
     Vault[(Secrets - Vault / cloud KMS)]
@@ -250,46 +283,25 @@ flowchart TB
 
 | Layer | AWS services |
 |---|---|
+| **API and Console** | **API Gateway + Lambda** (FastAPI); Console as static files on **S3 + CloudFront** ([ADR-0008](../adr/0008-control-plane-lambda-api-gateway.md)) |
 | **Intake** | GitHub Issues (label `factory`, `/factory`) → **API Gateway + Lambda** (verify webhook) → **EventBridge** ([10](10-intake-and-triggers.md)) |
 | **Orchestrator** | **Lambda durable functions**: one durable execution per Work Item; callbacks for approvals ([ADR-0007](../adr/0007-orchestration-lambda-durable-functions.md)) |
-| **Each stage** | **Context Engine** (Lambda + **S3 Vectors** + Git + Memory) → **AgentCore Runtime** running a Claude agent on **Bedrock** → tools through **AgentCore Gateway + Policy (Cedar) + Identity** |
+| **Each stage** | **Context Engine** (Lambda: linked documents, repo map, Memory) → **AgentCore Runtime** running a Claude agent on **Bedrock** → tools through **AgentCore Gateway + Policy (Cedar) + Identity** |
 | **Gate** | **CodeBuild** checks → AI reviewer (separate Claude agent) → person approves in the **GitHub PR**; the review webhook resumes the durable execution ([11](11-code-to-build.md)) |
-| **Memory, records, observability** | **AgentCore Memory** (task episodes, facts, approved rules, feedback); **RDS/Aurora PostgreSQL** (records, Feedback Ledger) + **S3** (artifacts, audit with Object Lock); **CloudWatch** (traces, cost) |
+| **Memory, records, observability** | **AgentCore Memory** (task episodes, facts, approved rules, feedback); **DynamoDB** (records, Feedback Ledger, [ADR-0009](../adr/0009-dynamodb-records-and-ledger.md)) + **S3** (artifacts, audit with Object Lock); **CloudWatch** (traces, cost) |
 | **Evals** (beside the pipeline) | Datasets in **S3**; runner as a **Lambda durable function**; scoring with **AgentCore Evaluations**; canary by the orchestrator; online evals + **CloudWatch** alarms → promote or roll back ([04 §3.10](04-platform-core.md)) |
-| **After merge** | **CodeBuild** (image, SBOM, signing with **KMS**) → **ECR** (store and scan) → Deploy through a Cloud Pack |
+| **Ship** | **CodeBuild** (image, SBOM, signing with **KMS**) → **ECR** (store and scan) → Deploy through a Cloud Pack |
 
-```mermaid
-flowchart TB
-  GH[GitHub Issues] --> APIGW[API Gateway + Lambda] --> EB[EventBridge]
-  EB --> LDF[Lambda durable functions<br/>orchestrator]
-  subgraph Stage[Each stage]
-    CE[Context Engine<br/>S3 Vectors + Git + Memory] --> RT[AgentCore Runtime<br/>Claude on Bedrock]
-    RT --> GW[AgentCore Gateway<br/>Policy + Identity]
-  end
-  LDF --> Stage
-  subgraph Gate[Gate]
-    CB[CodeBuild checks] --> AIR[AI reviewer] --> HUM[Person approves<br/>GitHub PR]
-  end
-  Stage --> Gate
-  HUM -- review webhook → callback --> LDF
-  Gate --> MEM[AgentCore Memory]
-  Gate --> PG[(PostgreSQL + S3)]
-  LDF --> CW[CloudWatch]
-  LDF -- after merge --> BLD[CodeBuild → ECR] --> DEP[Deploy]
-  subgraph Evals[Evals - beside the pipeline]
-    DS[(Datasets in S3)] --> ER[Eval runner<br/>durable function] --> ACE[AgentCore Evaluations]
-    ACE --> REG[Agent registry<br/>approve / canary / roll back]
-  end
-  PG -. human decisions become eval cases .-> DS
-  REG -. agent versions .-> LDF
-  CW -. online metrics .-> ACE
-```
+![Software Factory on AWS: a request enters through GitHub or the Console, a Lambda durable function runs four stages (Define, Design, Build, Ship), and each stage does the work, passes a gate and ships](../diagrams/aws-architecture.svg)
+
+Editable source: [aws-architecture.drawio](../diagrams/aws-architecture.drawio) (open it in [draw.io](https://app.diagrams.net)). To keep it readable, the diagram leaves out WAF, networking and the feedback loop into Evals.
 
 ### Components
+- **Scheduler:** a Lambda function that decides which waiting work starts next, within AWS limits and fairly between projects ([13](13-scaling.md)).
 - **Orchestrator:** **AWS Lambda durable functions** ([ADR-0007](../adr/0007-orchestration-lambda-durable-functions.md)). Each Pipeline Run is one durable execution written in Python; each Stage is a child context; human gates are *callbacks* that can wait for days with no compute charge. Gives checkpoints, retries, timeouts and resume.
-- **Agent Runner:** starts agents (**Claude Agent SDK**) inside a fresh isolated session per task (AgentCore Runtime session, or a Docker/k8s sandbox in the `local`/`oss` flavors), with:
+- **Agent Runner:** starts agents (**Claude Agent SDK**) inside a fresh isolated session per task (AgentCore Runtime session, or a Docker container in the `local` flavor), with:
   - a role prompt (from the stage) plus context (from the Stack Pack and earlier artifacts)
-  - a per‑stage **tool allow‑list** (e.g. the Coder cannot touch cloud credentials; only Infra and Release can)
+  - a per-step **tool allow-list** (e.g. the Coder cannot touch cloud credentials; only the Infrastructure and Deploy steps can)
   - token and cost budgets, wall‑clock limits, and full trace capture.
 - **Tool layer:** capabilities exposed as **MCP servers**, so agents use the same interface whatever the stack or cloud.
 - **Gate Engine:** runs Layer 1 checks, calls the reviewer agent, builds the human review packet, applies policy, and records the decision.
@@ -299,7 +311,7 @@ flowchart TB
 
 ### Source of truth
 - **Git** holds all human‑readable artifacts (specs, ADRs, code, IaC, pipeline config). Each stage works on a branch and opens a PR, so the human gate *can be* the PR review.
-- **Postgres** holds run state, gate decisions and indexes. **The object store** holds large logs and reports.
+- **DynamoDB** holds run state, gate decisions and indexes. **The object store** holds large logs and reports.
 
 ---
 
@@ -323,7 +335,7 @@ cloud-aws-ecs/
   iac/                 # OpenTofu/Terraform modules (or Pulumi)
   deploy.yaml          # strategy: rolling | blue-green | canary
   auth.yaml            # OIDC workload identity → short-lived role
-  policies/            # OPA rules (e.g. no public buckets, tagging)
+  policies/            # infrastructure rules, scanner YAML (e.g. no public buckets, tagging)
   cost.yaml            # estimator config (e.g. Infracost)
 ```
 
@@ -356,12 +368,12 @@ Initial pack set (proposed): Stacks: Node/TS API, Python API, React SPA. Clouds:
 | Core language | **Python 3.12+** (uv workspaces; FastAPI, Pydantic, Lambda durable execution SDK, Claude Agent SDK); **TypeScript/React for the Console only** | [ADR-0005](../adr/0005-python-core-language.md) |
 | Workflows | **Lambda durable functions** | Durable, long‑running human waits, retries; serverless |
 | Agents | **Claude Agent SDK** + MCP tools | Built for tool‑using, multi‑step coding agents |
-| Policy | **Cedar** (runtime authorisation) + **OPA / Rego** (gates, IaC) | See [04 §3.8](04-platform-core.md) |
+| Policy | **Cedar** (who may do what); gate rules in the Python Gate Engine; infrastructure rules in **Checkov** | See [04 §3.8](04-platform-core.md) |
 | IaC | **OpenTofu/Terraform** first, Pulumi optional | Widest multi‑cloud coverage |
-| Hosting | **AWS**: EKS (control plane), **AgentCore** (runtime, gateway, memory, identity, observability), PostgreSQL, S3, Secrets Manager/KMS, EventBridge ([ADR-0001](../adr/0001-aws-hosting-marketplace-open-core.md)) | Marketplace distribution; Helm chart stays portable for open source |
+| Hosting | **AWS**: Lambda + API Gateway (control plane, [ADR-0008](../adr/0008-control-plane-lambda-api-gateway.md)), **AgentCore** (runtime, gateway, memory, identity, observability), DynamoDB, S3, Secrets Manager/KMS, EventBridge ([ADR-0001](../adr/0001-aws-hosting-marketplace-open-core.md)) | No always‑on servers |
 | Models | **Amazon Bedrock** (Claude) by default; Anthropic API optional | Data and token billing stay in the customer's AWS account |
-| Data | One PostgreSQL 15+ (RDS or Aurora on AWS) + S3 ([ADR-0003](../adr/0003-single-postgres-database.md)) | Boring, portable |
-| Sandboxes | AgentCore Runtime (`agentcore`), Docker (`local`), k8s + gVisor/Kata → Firecracker (`oss`) | See [04 §2](04-platform-core.md) |
+| Data | **DynamoDB** + S3 ([ADR-0009](../adr/0009-dynamodb-records-and-ledger.md)) | Serverless; no connections to manage |
+| Sandboxes | AgentCore Runtime (`agentcore`), Docker (`local`) | See [04 §2](04-platform-core.md) |
 | Console | React + TypeScript (client generated from the API's OpenAPI spec) | The only TypeScript component |
 
 ## 10. Repo layout (proposed)
@@ -371,15 +383,14 @@ softwarefactory/                 # public GitHub repo, Apache-2.0
   services/
     api/                         # FastAPI: public API
     orchestrator/                # Lambda durable functions (pipeline, gates, intake) + short Lambda handlers
-    gateway/                     # MCP Tool Gateway (used by local/oss; agentcore uses AgentCore Gateway)
+    gateway/                     # MCP Tool Gateway (used by local; agentcore uses AgentCore Gateway)
   cli/                           # `sf` CLI (Typer)
   console/                       # React + TypeScript web UI
   packages/
     sf_core/                     # domain model + artifact schemas (Pydantic)
     sf_core_sdk/                 # provider Protocols + conformance test suite
-    sf_providers_agentcore/      # AgentCore, Bedrock, S3 Vectors, EventBridge… (only place boto3 is allowed)
+    sf_providers_agentcore/      # AgentCore, Bedrock, DynamoDB, EventBridge… (only place boto3 is allowed)
     sf_providers_local/          # Docker sandboxes, fake models, file vault
-    sf_providers_oss/            # k8s sandboxes, pgvector, Keycloak, OpenBao (later)
     sf_gate_engine/
     sf_context/                  # Context Engine
     sf_memory/                   # governed memory layer
@@ -389,10 +400,9 @@ softwarefactory/                 # public GitHub repo, Apache-2.0
     sf_pack_sdk/
   packs/  stacks/…  clouds/…
   pipelines/                     # pipeline templates (YAML)
-  policies/  cedar/…  rego/…
+  policies/  cedar/…  gates/…  infrastructure/…
   deploy/
     compose/                     # local flavor
-    helm/                        # control plane on EKS / any Kubernetes
     aws/cloudformation/          # AWS quick-start + pre-flight checks
     aws/terraform/
   docs/  design/…  adr/…
