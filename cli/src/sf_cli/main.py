@@ -1,0 +1,160 @@
+"""The `sf` command."""
+
+import tempfile
+import unicodedata
+from importlib.resources import files
+from pathlib import Path
+from typing import Annotated
+
+import typer
+import yaml
+from sf_core.artifacts import CodeChange
+from sf_core.enums import HumanAction, Stage, WorkItemType
+from sf_core.gates import Comment, HumanResponse
+from sf_core.work import WorkItem
+from sf_gate_engine import load_policy
+from sf_orchestrator import ReviewKind, ReviewRequest
+from sf_providers_local.demo import demo_answers
+from sf_providers_local.model import FakeModel
+
+from sf_cli.local import LocalFactory
+
+USER = "you"
+_HIDDEN = {"Cc", "Cf", "Co", "Cs", "Zl", "Zp"}
+app = typer.Typer(no_args_is_help=True, add_completion=False)
+
+
+@app.callback()
+def main() -> None:
+    """Software Factory: agents do the work, people approve every stage."""
+
+
+@app.command()
+def demo(
+    folder: Annotated[
+        Path | None, typer.Option(help="Where to put the project and records. Must be empty.")
+    ] = None,
+    yes: Annotated[bool, typer.Option("--yes", help="Approve every gate without asking.")] = False,
+) -> None:
+    """Build a tiny project with a fake AI model. No accounts, no costs."""
+    folder = folder or Path(tempfile.mkdtemp(prefix="sf-demo-"))
+    if folder.exists() and any(folder.iterdir()):
+        typer.echo(f"{folder} is not empty. Choose another folder.", err=True)
+        raise typer.Exit(2)
+    policy = load_policy(files("sf_cli").joinpath("solo.yaml").read_text())
+    factory = LocalFactory(folder, FakeModel(demo_answers()), policy)
+    item = WorkItem(
+        org_id="local",
+        project_id="demo",
+        type=WorkItemType.NEW_PROJECT,
+        title="Word counter",
+        intent="A small Python library that counts the words in a text.",
+        requested_by=USER,
+    )
+    typer.echo(f"Work Item: {item.title}\nThe AI model is fake: its answers are prepared.\n")
+
+    def answer(request: ReviewRequest) -> HumanResponse:
+        _show(factory, request, brief=yes)
+        if yes and HumanAction.APPROVE in request.allowed:
+            typer.echo("  Approved (--yes)\n")
+            return _response(HumanAction.APPROVE, request)
+        return _prompt(request)
+
+    done = factory.run(item, answer)
+    typer.echo(f"Finished: {done.state.value}")
+    typer.echo(f"Project:  {factory.repo}")
+    typer.echo(f"Records:  {folder / 'factory.db'}")
+
+
+def _show(factory: LocalFactory, request: ReviewRequest, brief: bool) -> None:
+    """Everything the person approves. Nothing is cut silently, and agent text can't style it."""
+    title = {
+        ReviewKind.APPROVAL: "needs your approval",
+        ReviewKind.QUESTION: "has a question",
+        ReviewKind.STUCK: "is stuck",
+    }[request.kind]
+    typer.secho(f"{request.stage.value.title()} {title} (try {request.attempt})", bold=True)
+    typer.echo(f"  {safe(request.reason)}")
+    if request.ai_score is not None:
+        typer.echo(f"  AI reviewer: {request.ai_score:.2f}")
+    if request.signals and request.signals.detected_areas:
+        _show_block("Touches", {k.value: v for k, v in request.signals.area_details.items()})
+    for ref in request.artifact_refs:
+        content = factory.store.load(request.org_id, ref)
+        if isinstance(content, CodeChange):
+            _show_code(content, brief)
+        else:
+            data = content.model_dump(mode="json", exclude={"type", "schema_version"})
+            _show_block(content.type, data)
+    if request.question:
+        _show_block("Question", request.question.model_dump(mode="json"))
+    if request.choices:
+        _show_block("Choices the agent made", [c.model_dump(mode="json") for c in request.choices])
+    for finding in request.findings:
+        typer.echo(f"  - [{finding.severity.value}] {safe(finding.message)}")
+
+
+def _show_code(change: CodeChange, brief: bool) -> None:
+    _show_block(change.type, change.model_dump(mode="json", exclude={"files"}))
+    for file in change.files:
+        typer.echo(f"  File {safe(file.path)} ({len(file.content.splitlines())} lines)")
+        if not brief:
+            _show_lines(file.content)
+
+
+def _show_block(title: str, data: object) -> None:
+    typer.echo(f"  {title}")
+    _show_lines(yaml.safe_dump(data, sort_keys=False, allow_unicode=True, width=100))
+
+
+def _show_lines(text: str) -> None:
+    """The bar marks text that comes from an agent, so it can't pass for ours."""
+    for line in text.splitlines():
+        typer.echo(f"  | {safe(line)}")
+
+
+def safe(text: str) -> str:
+    """Control and invisible characters, shown as codes. They could clear or fake the screen."""
+    return "".join(
+        c if c == "\t" or unicodedata.category(c) not in _HIDDEN else f"\\u{ord(c):04x}"
+        for c in text
+    )
+
+
+def _prompt(request: ReviewRequest) -> HumanResponse:
+    can_go_back = bool(_earlier(request.stage))
+    options = [a.value for a in request.allowed if a is not HumanAction.REROUTE or can_go_back]
+    return _response(HumanAction(_choose("Your answer", options)), request)
+
+
+def _response(action: HumanAction, request: ReviewRequest) -> HumanResponse:
+    comments: list[Comment] = []
+    target: Stage | None = None
+    answer: str | None = None
+    if action is HumanAction.REROUTE:
+        target = Stage(_choose("Back to which stage", _earlier(request.stage)))
+    if action in (HumanAction.REQUEST_CHANGES, HumanAction.REROUTE):
+        comments = [Comment(text=typer.prompt("  What should change"))]
+    if action is HumanAction.DECIDE:
+        answer = typer.prompt("  Your answer")
+    return HumanResponse(
+        action=action,
+        user_id=USER,
+        roles=request.roles,  # working alone, you hold every role
+        comments=comments,
+        target_stage=target,
+        answer=answer,
+    )
+
+
+def _earlier(stage: Stage) -> list[str]:
+    stages = [known.value for known in Stage]
+    return stages[: stages.index(stage.value)]
+
+
+def _choose(question: str, options: list[str]) -> str:
+    while True:
+        chosen: str = typer.prompt(f"  {question} ({' / '.join(options)})").strip().lower()
+        if chosen in options:
+            return chosen
+        typer.echo("  Please type one of the options.")

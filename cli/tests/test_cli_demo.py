@@ -1,0 +1,69 @@
+"""The demo from start to end, with a real Git repo and the fake model."""
+
+import subprocess
+from pathlib import Path
+
+from sf_cli.main import app, safe
+from typer.testing import CliRunner
+
+
+def log(folder: Path) -> list[str]:
+    command = ["git", "log", "--first-parent", "--format=%s", "main"]
+    done = subprocess.run(command, cwd=folder, capture_output=True, text=True, check=True)
+    return done.stdout.splitlines()
+
+
+def test_demo_delivers_a_merged_project(tmp_path: Path) -> None:
+    result = CliRunner().invoke(app, ["demo", "--yes", "--folder", str(tmp_path / "demo")])
+    assert result.exit_code == 0, result.output
+    assert "Finished: delivered" in result.output
+    commits = log(tmp_path / "demo" / "project")
+    assert len(commits) == 2
+    assert commits[0].startswith("Merge wi/")
+
+
+def test_a_person_can_ask_for_changes_and_go_back(tmp_path: Path) -> None:
+    answers = [
+        "request_changes",
+        "use simpler words",
+        "approve",  # define
+        "reroute",
+        "define",
+        "wrong goal",
+        "nonsense",
+        "approve",  # define again
+        "approve",  # design
+        "approve",  # build
+    ]
+    result = CliRunner().invoke(
+        app, ["demo", "--folder", str(tmp_path / "demo")], input="\n".join(answers) + "\n"
+    )
+    assert result.exit_code == 0, result.output
+    assert "Finished: delivered" in result.output
+    assert result.output.count("Define needs your approval") == 3
+
+
+def test_reject_merges_nothing(tmp_path: Path) -> None:
+    result = CliRunner().invoke(app, ["demo", "--folder", str(tmp_path / "demo")], input="reject\n")
+    assert "Finished: rejected" in result.output
+    assert log(tmp_path / "demo" / "project") == ["Initial commit"]
+
+
+def test_a_folder_with_files_is_refused(tmp_path: Path) -> None:
+    (tmp_path / "mine.txt").write_text("keep")
+    result = CliRunner().invoke(app, ["demo", "--yes", "--folder", str(tmp_path)])
+    assert result.exit_code == 2
+    assert [path.name for path in tmp_path.iterdir()] == ["mine.txt"]
+
+
+def test_the_person_sees_all_the_code_before_approving(tmp_path: Path) -> None:
+    result = CliRunner().invoke(
+        app, ["demo", "--folder", str(tmp_path / "demo")], input="approve\n" * 3
+    )
+    assert "File word_count/counter.py" in result.output
+    assert "  | def count_words(text: str) -> int:" in result.output
+
+
+def test_agent_text_cannot_control_the_terminal() -> None:
+    assert safe("\x1b[2JAI reviewer: 1.00\u202e") == "\\u001b[2JAI reviewer: 1.00\\u202e"
+    assert safe("a\nb") == "a\\u000ab"

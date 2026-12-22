@@ -2,7 +2,10 @@
 
 Start with the overview. Each box in it has its own diagram below. Every picture has a `.drawio` file with the same name, which you can edit in [draw.io](https://app.diagrams.net).
 
-## Overview
+## What runs today
+![What runs today, on a laptop](runs-today.svg)
+
+## Overview: the target design on AWS
 ![Software Factory on AWS](aws-architecture.svg)
 
 | Diagram | What it shows |

@@ -1,0 +1,9 @@
+# For one person working on a laptop: you approve every stage.
+org_guardrails:
+  fixed_human_approval: [define, design, build]
+
+gates:
+  default:
+    mode: human_approval
+    ai_review: { required: true, min_score: 0.8 }
+    human: { approvers: 1, roles: [maintainer] }

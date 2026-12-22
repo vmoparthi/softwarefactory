@@ -20,7 +20,22 @@ idea ─► Define ─► Design ─► Build ─► Ship ─► running app
 | **Build** | Code, tests, security scans, independent review | One pull request |
 | **Ship** | Package, set up infrastructure, deploy to staging | The production release |
 
-> **Status: design phase (P0).** No code yet. The design is in [`docs/`](docs/); the first working version (P1) comes next.
+> **Status: early P1, not ready for real projects.** Define, Design and Build run on a laptop with a **fake AI model** whose answers are prepared. There is no real model, sandbox, GitHub or AWS connection yet, and Ship isn't built. The full design is in [`docs/`](docs/).
+
+## Try it
+You need Git 2.41+, Python 3.12+ and [uv](https://docs.astral.sh/uv/). No AWS account or API key.
+
+```bash
+uv sync --all-packages
+```
+
+```bash
+uv run sf demo
+```
+
+You approve each stage in the terminal. The demo creates a tiny Python project in a new temporary folder and merges it to that project's `main`. Add `--yes` to approve everything.
+
+**Checks for contributors:** `uv run ruff check .`, `uv run pyright`, `uv run pytest -n auto`.
 
 ## Key ideas
 - **Any project, any cloud.** Stack Packs teach the factory a tech stack; Cloud Packs teach it a deployment target. A generic fallback pack covers everything else.
@@ -29,7 +44,16 @@ idea ─► Define ─► Design ─► Build ─► Ship ─► running app
 - **Enterprise features included.** SSO, multi‑tenancy, guardrails and compliance are part of the open source edition.
 - **Python** core, Lambda durable functions for pipelines, Cedar for access policy, MCP for agent tools.
 
-## Architecture on AWS
+## Architecture today
+This is what `sf demo` runs. Everything stays on your computer.
+
+![What runs today on a laptop: you start sf demo, the pipeline runs the stage agents with a fake AI model, the Gate Engine decides, records go to SQLite, and approved code is merged in a local Git repo](docs/diagrams/runs-today.svg)
+
+Editable source: [runs-today.drawio](docs/diagrams/runs-today.drawio)
+
+## Target architecture on AWS
+This is the design we are building towards. It isn't built yet.
+
 ![Software Factory on AWS](docs/diagrams/aws-architecture.svg)
 
 Editable source: [aws-architecture.drawio](docs/diagrams/aws-architecture.drawio)
