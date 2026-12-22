@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Protocol
 
+from opentelemetry.sdk.trace import TracerProvider
 from sf_core.base import Model, NonEmpty
 from sf_core.enums import HumanAction, PolicyProfile, Stage
 from sf_core.gates import AiReview, CheckResult, Choice, Finding, GateSignals
@@ -63,3 +64,4 @@ class Services:
     desk: ReviewDesk
     policy: GatePolicy
     profile: PolicyProfile = PolicyProfile.TEAM
+    tracer_provider: TracerProvider | None = None  # no tracing without one

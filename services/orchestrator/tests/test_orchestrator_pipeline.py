@@ -8,6 +8,9 @@ from typing import Any
 
 import pytest
 from aws_durable_execution_sdk_python_testing.runner import DurableFunctionTestRunner
+from opentelemetry.sdk.trace import ReadableSpan
+from opentelemetry.sdk.trace.export import SpanExporter, SpanExportResult
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from sf_core.artifacts import CodeChange, FileContent, IntakeBrief
 from sf_core.enums import ChoiceArea, HumanAction, PolicyProfile, Stage, WorkItemState, WorkItemType
 from sf_core.gates import (
@@ -21,6 +24,7 @@ from sf_core.gates import (
 )
 from sf_core.work import StageInput, StageOutput, WorkItem, move_work_item
 from sf_core_sdk.interfaces import Conflict
+from sf_core_sdk.telemetry import create_tracer_provider
 from sf_gate_engine import load_policy
 from sf_orchestrator import ReviewKind, ReviewRequest, Services, create_handler
 from sf_providers_local.stores import SqliteStore
@@ -138,6 +142,7 @@ class Factory:
         self.desk_outages = 0
         self.policy = POLICY
         self.profile = PolicyProfile.TEAM
+        self.spans: SpanExporter = InMemorySpanExporter()
         self.item = WorkItem(
             org_id="org",
             project_id="project",
@@ -167,6 +172,7 @@ class Factory:
             desk=self,
             policy=load_policy(self.policy),
             profile=self.profile,
+            tracer_provider=create_tracer_provider(self.spans),
         )
         handler: Any = create_handler(services)
         event = f'{{"org_id": "org", "work_item_id": "{self.item.id}"}}'
@@ -419,3 +425,62 @@ def test_the_person_sees_what_the_agent_chose_and_what_was_measured(factory: Fac
     factory.run()
     assert factory.requests[1].choices == [choice]
     assert factory.requests[1].signals is not None
+
+
+# Traces
+
+
+def finished_spans(factory: Factory) -> list[ReadableSpan]:
+    assert isinstance(factory.spans, InMemorySpanExporter)
+    return list(factory.spans.get_finished_spans())
+
+
+def attempts(factory: Factory, name: str) -> list[ReadableSpan]:
+    return [s for s in finished_spans(factory) if s.name.startswith(f"{name} attempt")]
+
+
+def test_a_run_is_one_trace_and_replays_add_no_steps(factory: Factory) -> None:
+    factory.run()
+    spans = finished_spans(factory)
+    assert len({span.context.trace_id for span in spans if span.context}) == 1
+    names = [span.name for span in spans if " attempt " in span.name]
+    assert len(names) == len(set(names))
+    assert len(attempts(factory, "define:1.1:work")) == 1
+
+
+def test_steps_carry_the_work_item_stage_and_result(factory: Factory) -> None:
+    factory.team.failing[Stage.BUILD] = [["bug"]]
+    factory.run()
+    (checks,) = attempts(factory, "build:3.1:checks")
+    assert checks.attributes
+    assert {k: v for k, v in checks.attributes.items() if k.startswith("sf.")} == {
+        "sf.org": "org",
+        "sf.project": "project",
+        "sf.work_item": factory.item.id,
+        "sf.stage": "build",
+        "sf.attempt": 1,
+        "sf.checks.passed": 0,
+        "sf.checks.failed": ("check",),
+    }
+    (gate,) = attempts(factory, "build:3.1:gate")
+    assert gate.attributes and gate.attributes["sf.gate.verdict"] == "rework"
+
+
+def test_a_failed_attempt_is_traced_without_its_message(factory: Factory) -> None:
+    factory.team.crashes[Stage.DEFINE] = 1
+    factory.run()
+    failed, retried = attempts(factory, "define:1.1:work")
+    assert (failed.status.is_ok, retried.status.is_ok) == (False, True)
+    everything = "".join(span.to_json() for span in finished_spans(factory))
+    assert "RuntimeError" in everything
+    assert "model unavailable" not in everything
+
+
+class BrokenExporter(SpanExporter):
+    def export(self, spans: Sequence[ReadableSpan]) -> SpanExportResult:
+        raise OSError("disk full")
+
+
+def test_broken_tracing_does_not_stop_the_pipeline(factory: Factory) -> None:
+    factory.spans = BrokenExporter()
+    assert factory.run() == "delivered"

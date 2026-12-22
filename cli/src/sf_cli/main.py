@@ -1,5 +1,6 @@
 """The `sf` command."""
 
+import shlex
 import tempfile
 import unicodedata
 from importlib.resources import files
@@ -16,8 +17,10 @@ from sf_gate_engine import load_policy
 from sf_orchestrator import ReviewKind, ReviewRequest
 from sf_providers_local.demo import demo_answers
 from sf_providers_local.model import FakeModel
+from sf_providers_local.traces import read_spans
 
-from sf_cli.local import LocalFactory
+from sf_cli.local import TRACES, LocalFactory
+from sf_cli.timeline import timeline
 
 USER = "you"
 _HIDDEN = {"Cc", "Cf", "Co", "Cs", "Zl", "Zp"}
@@ -64,6 +67,21 @@ def demo(
     typer.echo(f"Finished: {done.state.value}")
     typer.echo(f"Project:  {factory.repo}")
     typer.echo(f"Records:  {folder / 'factory.db'}")
+    typer.echo(f"Timeline: sf trace {shlex.quote(str(folder))}")
+
+
+@app.command()
+def trace(
+    folder: Annotated[Path, typer.Argument(help="The folder a demo ran in.")],
+) -> None:
+    """Show what happened in a run: every step, how long it took and the tokens it used."""
+    try:
+        spans = read_spans(folder / TRACES)
+    except (OSError, ValueError):
+        typer.echo(f"No readable traces in {folder}.", err=True)
+        raise typer.Exit(2) from None
+    for line in timeline(spans):
+        typer.echo(safe(line))
 
 
 def _show(factory: LocalFactory, request: ReviewRequest, brief: bool) -> None:

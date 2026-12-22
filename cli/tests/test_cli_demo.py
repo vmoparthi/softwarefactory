@@ -67,3 +67,29 @@ def test_the_person_sees_all_the_code_before_approving(tmp_path: Path) -> None:
 def test_agent_text_cannot_control_the_terminal() -> None:
     assert safe("\x1b[2JAI reviewer: 1.00\u202e") == "\\u001b[2JAI reviewer: 1.00\\u202e"
     assert safe("a\nb") == "a\\u000ab"
+
+
+def test_trace_shows_every_step_of_the_run(tmp_path: Path) -> None:
+    folder = str(tmp_path / "demo")
+    answers = "request_changes\nPRIVATE COMMENT\n" + "approve\n" * 3
+    demo = CliRunner().invoke(app, ["demo", "--folder", folder], input=answers)
+    assert "Finished: delivered" in demo.output
+
+    shown = CliRunner().invoke(app, ["trace", folder])
+    assert shown.exit_code == 0, shown.output
+    heads = [line for line in shown.output.splitlines() if ", try " in line]
+    assert heads == ["Define, try 1", "Define, try 2", "Design, try 1", "Build, try 1"]
+    assert shown.output.count("Trace ") == 1
+    assert shown.output.count("  person ") == 4
+    assert "request_changes" in shown.output
+    assert "model calls (" in shown.output
+
+    saved = (tmp_path / "demo" / "traces.jsonl").read_text()
+    for private in ("PRIVATE COMMENT", "Word counter", "count_words", "counter.py", str(tmp_path)):
+        assert private not in saved
+
+
+def test_trace_without_a_run_says_so(tmp_path: Path) -> None:
+    result = CliRunner().invoke(app, ["trace", str(tmp_path)])
+    assert result.exit_code == 2
+    assert "No readable traces" in result.output

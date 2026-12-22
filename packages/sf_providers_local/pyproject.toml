@@ -5,7 +5,7 @@ description = "Providers for laptops and CI. Not for production"
 requires-python = ">=3.12"
 license = "Apache-2.0"
 # pytest runs the generated project's tests, so it is needed at run time.
-dependencies = ["pytest>=8.3", "sf-core", "sf-core-sdk"]
+dependencies = ["opentelemetry-sdk>=1.40,<2", "pytest>=8.3", "sf-core", "sf-core-sdk"]
 
 [tool.uv.sources]
 sf-core = { workspace = true }
