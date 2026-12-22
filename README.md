@@ -6,11 +6,11 @@ You describe an idea or point it at an existing repo. Agents work through four s
 
 ```
 idea ─► Define ─► Design ─► Build ─► Ship ─► running app
-          ✋         ✋        ✋       ✋            │
-          ▲                                         │
-          └──────── alerts and new requests ────────┘
+         gate      gate     gate     gate        │
+          ▲                                      │
+          └────── alerts and new requests ───────┘
 
-✋ = gate: automated checks → AI reviewer → human approval
+gate = automated checks → AI reviewer → human approval
 ```
 
 | Stage | What agents do | What you approve |
