@@ -1,6 +1,6 @@
 # ADR-0010: Four stages, and a simpler platform
 
-- **Status:** Proposed (accepted when the pull request that adds it is merged)
+- **Status:** Accepted
 - **Date:** 2026-12-21
 - **Updates:** [ADR-0002](0002-agentcore-first-provider-flavors.md) and [ADR-0006](0006-community-first-fully-open-source.md) (`oss` flavor paused, S3 Vectors postponed), [ADR-0005](0005-python-core-language.md) (no OPA)
 

@@ -1,6 +1,6 @@
 # ADR-0008: Control plane on Lambda and API Gateway (replaces EKS on AWS)
 
-- **Status:** Proposed (accepted when the pull request that adds it is merged)
+- **Status:** Accepted
 - **Date:** 2026-12-21
 - **Builds on:** [ADR-0005](0005-python-core-language.md) (Python), [ADR-0006](0006-community-first-fully-open-source.md) (Community on AWS), [ADR-0007](0007-orchestration-lambda-durable-functions.md) (Lambda durable functions)
 - **Updates:** [ADR-0001](0001-aws-hosting-marketplace-open-core.md) (no EKS)
