@@ -1,0 +1,67 @@
+[project]
+name = "softwarefactory"
+version = "0.0.1"
+description = "Open source software factory: agents do the work, people approve every stage."
+requires-python = ">=3.12"
+license = "Apache-2.0"
+dependencies = [
+    "sf-core",
+    "sf-core-sdk",
+    "sf-gate-engine",
+    "sf-providers-local",
+    "sf-agents",
+    "sf-orchestrator",
+    "sf-cli",
+]
+
+[dependency-groups]
+dev = [
+    "aws-durable-execution-sdk-python-testing>=1.5,<2",
+    "pyright>=1.1.390",
+    "pytest>=8.3",
+    "pytest-xdist>=3.6",
+    "ruff>=0.8",
+    "types-pyyaml",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/*", "services/*", "cli"]
+
+[tool.uv.sources]
+sf-core = { workspace = true }
+sf-core-sdk = { workspace = true }
+sf-gate-engine = { workspace = true }
+sf-providers-local = { workspace = true }
+sf-agents = { workspace = true }
+sf-orchestrator = { workspace = true }
+sf-cli = { workspace = true }
+
+[tool.pytest.ini_options]
+testpaths = ["packages", "services", "cli"]
+addopts = "-q --strict-markers --import-mode=importlib"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["docs"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "RUF", "SIM", "TID"]
+ignore = ["RUF012"] # Pydantic copies mutable defaults for each instance
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"boto3".msg = "AWS SDKs are only allowed inside sf_providers_agentcore (ADR-0002)."
+"botocore".msg = "AWS SDKs are only allowed inside sf_providers_agentcore (ADR-0002)."
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S101", "S603", "S607"]
+
+[tool.pyright]
+include = ["packages", "services", "cli"]
+typeCheckingMode = "strict"
+pythonVersion = "3.12"
+venvPath = "."
+venv = ".venv"

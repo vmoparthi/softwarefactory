@@ -1,0 +1,25 @@
+[project]
+name = "sf-cli"
+version = "0.0.1"
+description = "The sf command"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+dependencies = ["sf-core", "sf-core-sdk", "sf-gate-engine", "sf-agents", "sf-orchestrator", "sf-providers-local", "pyyaml>=6", "typer>=0.15", "aws-durable-execution-sdk-python-testing>=1.5,<2"]
+
+[project.scripts]
+sf = "sf_cli.main:app"
+
+[tool.uv.sources]
+sf-core = { workspace = true }
+sf-core-sdk = { workspace = true }
+sf-gate-engine = { workspace = true }
+sf-agents = { workspace = true }
+sf-orchestrator = { workspace = true }
+sf-providers-local = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sf_cli"]

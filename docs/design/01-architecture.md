@@ -163,6 +163,8 @@ Every gate runs in one of three modes, set by policy:
 6. Items using the **generic fallback pack** count as one risk level higher ([09 §6](09-stack-packs.md)).
 
 ### Gate policy (policy‑as‑code, per project)
+This is the full design. The Gate Engine so far supports what is in [`policies/gates/default.yaml`](../../policies/gates/default.yaml). It refuses settings it doesn't act on yet (`sla_hours`, `sample_for_audit`, `change_grows_beyond_plan`, `policy_warnings`), so a policy never promises something that doesn't happen.
+
 ```yaml
 org_guardrails:
   fixed_human_approval: [ship.release, infra.risky, data.migration.destructive, policy.change, agent.change, memory.procedural, waiver]
@@ -178,7 +180,7 @@ gates:
     going_in_circles:        # stop early and ask a person
       same_finding_returns: 2
       change_grows_beyond_plan: 2x
-    ask_first: [stored_data, public_contract, security, new_dependency, infrastructure, cost]
+    ask_first: [stored_data, public_contract, security, new_dependency, infrastructure, cost, test_setup]
     sla_hours: 24            # remind, then escalate
   design:
     human: { approvers: 1, roles: [architect] }
@@ -224,6 +226,8 @@ Stopping for every open question wastes people's time, so the test is **how hard
 
 - A choice already approved in Define or Design isn't asked again.
 - If it's unclear which kind a choice is, it counts as hard to undo.
+- **Changing how tests run** (`conftest.py`, test configuration) also stops for a person, because it could hide failing tests.
+- **An answer only counts if the work follows it.** After a "no", or if the agent does something else, the person is asked again.
 - The agent's own label isn't trusted. The Gate Engine also checks the paths and contracts that changed, and stops the work if a hard-to-undo choice was labelled easy.
 - This never skips a gate. The person still approves the stage and can reverse any listed choice.
 

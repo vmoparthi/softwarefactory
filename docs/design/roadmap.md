@@ -22,6 +22,10 @@
 - ADR-0001 … ADR-0010
 
 ## P1: Walking skeleton (Python)
+**Built so far:** the shared models, provider interfaces with a conformance suite, the Gate Engine, the stage agents with a **fake** model, the durable pipeline for Define → Design → Build, and `sf demo`. On a laptop, records are in SQLite and the pipeline runs on the AWS durable execution test runner. That needs no Docker or AWS account; SAM local and DynamoDB Local come with the `agentcore` flavor.
+
+**Next:** a real model, then a sandbox for the built code, then GitHub pull requests, then AWS ([spike 01](../spikes/spike-01-agentcore.md)). Generated code must not run with a real model before the sandbox exists.
+
 **Platform Core**
 - Provider `Protocol`s + pytest conformance suite (runs against `local` and `agentcore`)
 - **`local` flavor:** Docker sandboxes, SAM local for durable functions, DynamoDB Local, fake + real model providers, our MCP Gateway

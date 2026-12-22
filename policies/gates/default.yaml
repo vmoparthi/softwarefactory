@@ -1,0 +1,40 @@
+# Default team policy: a person approves every stage.
+# A gate only states what differs from `default`.
+org_guardrails:
+  # These gates always need a person. No gate setting can loosen them.
+  fixed_human_approval:
+    - ship.release
+    - infra.risky
+    - data.migration.destructive
+    - policy.change
+    - agent.change
+    - memory.procedural
+    - waiver
+  allowed_modes:
+    default: [human_approval, human_on_exception]
+
+gates:
+  default:
+    mode: human_approval
+    automated: required
+    ai_review: { required: true, min_score: 0.8 }
+    human: { approvers: 1, roles: [maintainer] }
+    max_rework_loops: 3
+    going_in_circles: { same_finding_returns: 2 }
+    ask_first: [stored_data, public_contract, security, new_dependency, infrastructure, cost, test_setup]
+
+  define:
+    human: { roles: [product-owner, maintainer] }
+
+  design:
+    human: { roles: [architect] }
+
+  build:
+    human: { roles: [maintainer] }
+
+  ship.release:
+    human: { approvers: 2, roles: [release-owner], separation_of_duties: true }
+
+  # An extra stop inside Ship, only when the infrastructure plan is risky.
+  infra.risky:
+    human: { roles: [platform-engineer] }
