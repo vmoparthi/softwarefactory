@@ -170,8 +170,8 @@ Phase key: **P1** walking skeleton · **P2** full SDLC on one cloud · **P3** mu
 | Pipeline definition language | YAML DAG of stages, conditions and parallelism; templates and inheritance | P1 |
 | Durable execution | Pause, resume and retry; survives restarts; waits days for humans | P1 |
 | Rework loops | Gate findings sent back to agents with loop limits and escalation | P1 |
-| Partial and entry‑point runs | Start at any stage (e.g. hotfix starts at Implementation) | P2 |
-| Parallel fan‑out | Many coder agents on independent tasks, then merge | P2 |
+| Partial and entry‑point runs | Start at any stage (e.g. hotfix starts at Build) | P2 |
+| Parallel fan‑out | One coder agent by default; several on independent tasks for large work, then merge | P2 |
 | Pipeline versioning | Running pipelines keep their version; safe upgrades | P2 |
 | Human takeover | A person edits an artifact in place, then hands back to the agents | P2 |
 
@@ -220,7 +220,7 @@ Phase key: **P1** walking skeleton · **P2** full SDLC on one cloud · **P3** mu
 | Capability | Description | Phase |
 |---|---|---|
 | Agent definitions | Role prompt, tools, model, budget and output schema, all as code | P1 |
-| Sandboxed execution | Container per run locally → microVM / gVisor in production; egress allow‑list | P1 / P4 |
+| Sandboxed execution | Container per run locally → AgentCore microVM in production; egress allow‑list | P1 |
 | Tool access via MCP | Standard tool interface; per‑stage allow‑lists | P1 |
 | Structured outputs | Agents return typed artifacts the platform can validate | P1 |
 | Budgets & guardrails | Token, time and cost caps; forbidden actions; prompt‑injection defences | P1 |
@@ -246,7 +246,7 @@ Phase key: **P1** walking skeleton · **P2** full SDLC on one cloud · **P3** mu
 #### I4. Agent Evaluation & Quality
 | Capability | Description | Phase |
 |---|---|---|
-| Eval suites | Benchmark tasks per agent and stage; run on every prompt or model change | P2 |
+| Eval suites | Benchmark tasks per agent and stage; run on every prompt or model change | P1 (about 20 cases) / P2 |
 | Quality metrics | First‑pass gate rate, rework loops, human override rate per agent | P3 |
 | Safe rollout | Canary new agent versions on a share of runs | P4 |
 
@@ -268,7 +268,7 @@ Phase key: **P1** walking skeleton · **P2** full SDLC on one cloud · **P3** mu
 | Capability | Description | Phase |
 |---|---|---|
 | Gate policies | Per org, workspace, project and stage; inherited and overridable within limits | P1 |
-| Infrastructure policies | OPA/Rego rules on IaC plans (e.g. no public storage, required tags) | P2 |
+| Infrastructure policies | Scanner rules (Checkov) on IaC plans (e.g. no public storage, required tags) | P2 |
 | Org guardrails | Rules lower levels cannot weaken (e.g. prod always needs two humans) | P2 |
 | Policy testing | Unit tests and dry runs for policy changes | P3 |
 
@@ -306,7 +306,7 @@ Phase key: **P1** walking skeleton · **P2** full SDLC on one cloud · **P3** mu
 | Stack Pack | Templates, build/test/lint commands, conventions, review checklists |
 | Cloud Pack | IaC modules, deploy strategies, auth method, policies, cost estimator |
 | Agent Pack | New or specialised agents (e.g. "Mobile UI Agent", "Data Migration Agent") |
-| Policy Pack | Bundles of gate and OPA policies (e.g. "SOC 2 baseline", "HIPAA") |
+| Policy Pack | Bundles of gate settings, Cedar policies and infrastructure rules (e.g. "SOC 2 baseline", "HIPAA") |
 | Tool Pack | MCP servers giving agents new abilities |
 | Pipeline Pack | Pipeline templates for project or Work Item types |
 | Blueprint | A ready‑made combination of the above |
@@ -330,7 +330,7 @@ Phase key: **P1** walking skeleton · **P2** full SDLC on one cloud · **P3** mu
 
 | Capability | Description | Phase |
 |---|---|---|
-| Deployment models | Self‑hosted (Helm/Docker Compose) and multi‑tenant SaaS | P1 (self‑hosted) / P4 |
+| Deployment models | In the user's AWS account (CloudFormation or Terraform); Docker Compose on a laptop; managed SaaS (to decide) | P1–P2 / P4 |
 | High availability | Stateless services, durable workflow store, multi‑zone | P3 |
 | Backup & disaster recovery | DynamoDB, workflow history, artifact store | P3 |
 | Upgrades | Zero‑downtime upgrades; workflow version compatibility | P3 |

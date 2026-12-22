@@ -35,9 +35,9 @@
 
 | # | Gap | Proposed direction |
 |---|---|---|
-| B6 | **Concurrency and conflicts:** parallel coder agents editing the same files; two Work Items on the same repo; two deploys to one environment | Planner assigns file/module ownership per task; merge agent + rebase loop; repo‑level work queue; environment **deploy locks** in Temporal |
-| B7 | **Reroute after deploy.** Reroute marks downstream artifacts stale, but what if they're already deployed? | Reroute past the Deploy stage creates a new Work Item (fix forward) or triggers rollback; never silently changes deployed state |
-| B8 | **Review fatigue.** Human approval at all 12 gates for every Work Item will become the bottleneck | Review‑packet quality (short summary first), batching of low‑risk gates, delegation, SLA metrics, and *measured* risk‑based relaxation once eval data supports it |
+| B6 | **Concurrency and conflicts:** parallel coder agents editing the same files; two Work Items on the same repo; two deploys to one environment | Planner assigns file/module ownership per task; merge agent + rebase loop; repo‑level work queue; environment **deploy locks** in the orchestrator |
+| B7 | **Reroute after deploy.** Reroute marks downstream artifacts stale, but what if they're already deployed? | Reroute after a deployment creates a new Work Item (fix forward) or triggers rollback; never silently changes deployed state |
+| B8 | **Review fatigue.** Human approval at every gate for every Work Item (12 gates at the time) will become the bottleneck | Review‑packet quality (short summary first), batching of low‑risk gates, delegation, SLA metrics, and *measured* risk‑based relaxation once eval data supports it |
 | B9 | **Failure handling:** model outage, throttling, budget exhausted mid‑stage, agent stuck in loops, partial infra apply | Defined failure states per stage; pause‑and‑notify on budget; loop and stall detection; IaC apply always followed by state reconciliation; documented recovery playbooks |
 | B10 | **Monorepos and multi‑repo systems** (microservices across repos, shared libraries, cross‑repo changes) | Project can link multiple repos; Planner tasks carry a repo; coordinated PRs merged together |
 
@@ -72,7 +72,7 @@
 
 | # | Resolved in |
 |---|---|
-| B1 Local flavor | [04 §1–2](04-platform-core.md): `local` flavor added beside `agentcore` and `oss` |
+| B1 Local flavor | [04 §1–2](04-platform-core.md): `local` flavor added beside `agentcore` |
 | B2 Existing codebases | [01 §3a](01-architecture.md): Onboarding pipeline + brownfield mode (also covers part of B15: integrate with existing CI/CD by default) |
 | B3 AWS limits in customer accounts | [03 §4](03-aws-deployment-and-distribution.md): installer pre‑flight checks |
 | B4 Factory threat model | [06-security-threat-model.md](06-security-threat-model.md) |
@@ -90,3 +90,4 @@ Designed in [08-p1-gaps-design.md](08-p1-gaps-design.md): concurrency and confli
 | B24 | Any project without a matching Stack Pack | ✅ Generic fallback pack, [09 §6](09-stack-packs.md) |
 | B25 | How the four gates on one PR map to human approvals in GitHub; branch, merge and build flow | ✅ Designed in [11-code-to-build.md](11-code-to-build.md) |
 | B26 | The Feedback Ledger had a field to be filled in later, so it wasn't truly append‑only; and PostgreSQL was the last always‑on server | ✅ Fixed in [ADR-0009](../adr/0009-dynamodb-records-and-ledger.md) and [07 §5](07-domain-model.md) |
+| B27 | Twelve stages meant about eight approvals and many handoffs; the platform had parts the first release doesn't need | ✅ Simplified to four stages, with smaller changes, in [ADR-0010](../adr/0010-four-stages-and-simpler-platform.md) |

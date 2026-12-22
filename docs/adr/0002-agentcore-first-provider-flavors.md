@@ -1,6 +1,6 @@
 # ADR-0002: Build the Platform Core on Amazon Bedrock AgentCore first, open source providers second
 
-- **Status:** Accepted, **updated by [ADR-0006](0006-community-first-fully-open-source.md)** (AgentCore flavor is now the default for the open source Community edition on AWS; `oss` flavor is for non-AWS portability)
+- **Status:** Accepted, **updated by [ADR-0006](0006-community-first-fully-open-source.md)** (AgentCore flavor is now the default for the open source Community edition on AWS; `oss` flavor is for non-AWS portability) and by [ADR-0010](0010-four-stages-and-simpler-platform.md) (`oss` flavor paused, OPA dropped)
 - **Date:** 2026-12-19
 - **Builds on:** [ADR-0001](0001-aws-hosting-marketplace-open-core.md)
 

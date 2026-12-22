@@ -4,7 +4,7 @@
 
 ## 1. Decisions in one paragraph
 
-The first release is the **open source Community edition**, which users install into **their own AWS account**. It uses **AgentCore** for runtime, memory, tool gateway, identity and observability, plus Lambda, API Gateway, DynamoDB, S3, S3 Vectors, Bedrock and EventBridge. **Enterprise‑grade features are open source too**: SSO, multi‑tenancy, guardrails and compliance. A non‑AWS `oss` flavor comes later for portability. Projects the factory *builds* can still deploy to **any cloud** through Cloud Packs. The commercial model (Marketplace listing with support, SaaS, support contracts) is decided later.
+The first release is the **open source Community edition**, which users install into **their own AWS account**. It uses **AgentCore** for runtime, memory, tool gateway, identity and observability, plus Lambda, API Gateway, DynamoDB, S3, Bedrock and EventBridge. **Enterprise‑grade features are open source too**: SSO, multi‑tenancy, guardrails and compliance. A non‑AWS flavor is paused ([ADR-0010](../adr/0010-four-stages-and-simpler-platform.md)). Projects the factory *builds* can still deploy to **any cloud** through Cloud Packs. The commercial model (Marketplace listing with support, SaaS, support contracts) is decided later.
 
 ---
 
@@ -13,10 +13,10 @@ The first release is the **open source Community edition**, which users install 
 | | **Community** (open source, first) | Commercial offerings (later, to decide) |
 |---|---|---|
 | **Available from** | Public beta **P2**, 1.0 **P3** | P4 at the earliest |
-| Who runs it | The user, in their own AWS account (`agentcore` flavor); laptops (`local`); other platforms later (`oss`) | Options: us (SaaS), or the user with paid support |
+| Who runs it | The user, in their own AWS account (`agentcore` flavor); laptops (`local`) | Options: us (SaaS), or the user with paid support |
 | Install | CloudFormation quick‑start or Terraform module on AWS (with pre‑flight checks); `docker compose` for `local` | Possibly an AWS Marketplace listing of the same software |
 | Licence | **Apache‑2.0** (decided) | Same software; paid service, support or hosting |
-| Full 12‑stage pipeline, three‑layer gates, gate modes | ✅ | — |
+| Full four‑stage pipeline, three‑layer gates, gate modes | ✅ | — |
 | Agent runtime, MCP tools, Pack SDK, Stack & Cloud Packs | ✅ | — |
 | API, CLI, Console, GitHub integration | ✅ | — |
 | **SSO (SAML/OIDC), SCIM, RBAC/ABAC** | ✅ | — |
@@ -46,7 +46,7 @@ There is **no feature split**: one codebase, no licence keys, no `ee/` directory
 
 ## 4. Reference deployment in the customer's AWS account
 
-![Software Factory on AWS: a request enters through GitHub or the Console, a Lambda durable function runs twelve stages, and each stage does the work, passes a gate and ships](../diagrams/aws-architecture.svg)
+![Software Factory on AWS: a request enters through GitHub or the Console, a Lambda durable function runs four stages (Define, Design, Build, Ship), and each stage does the work, passes a gate and ships](../diagrams/aws-architecture.svg)
 
 Editable source: [aws-architecture.drawio](../diagrams/aws-architecture.drawio) (open it in [draw.io](https://app.diagrams.net)). To keep it readable, the diagram leaves out WAF, networking and the feedback loop into Evals.
 
@@ -56,10 +56,10 @@ Editable source: [aws-architecture.drawio](../diagrams/aws-architecture.drawio) 
 
 | Need | AWS service | Notes |
 |---|---|---|
-| API and webhooks | **Lambda** behind **API Gateway** (REST, plus WebSocket for live updates) | [ADR-0008](../adr/0008-control-plane-lambda-api-gateway.md). Fargate is the fallback |
+| API and webhooks | **Lambda** behind **API Gateway** (REST). The Console refreshes every few seconds | [ADR-0008](../adr/0008-control-plane-lambda-api-gateway.md). Fargate is the fallback |
 | Console | Static files on **S3 + CloudFront** | |
 | Deploy runners | **CodeBuild** projects, one per runner pool | Each has its own IAM role |
-| Agent sandboxes | **AgentCore Runtime** sessions (AgentCore flavor, P1+). Kubernetes with gVisor/Kata is the non‑AWS `oss` flavor (later) | See §5 and [04 §3.2](04-platform-core.md) |
+| Agent sandboxes | **AgentCore Runtime** sessions (P1+) | See §5 and [04 §3.2](04-platform-core.md) |
 | Database | **DynamoDB**, on‑demand: `sf-core`, `sf-ledger`, `sf-locks` ([ADR-0009](../adr/0009-dynamodb-records-and-ledger.md)) | Records, Feedback Ledger and locks. Reports use exports to S3 with **Athena** |
 | Workflows | **Lambda durable functions** (orchestrator) + plain **Lambda** for short jobs | Serverless; no charge while waiting for approvals ([ADR-0007](../adr/0007-orchestration-lambda-durable-functions.md)) |
 | Artifacts | **S3** (with versioning and Object Lock for audit) | |
@@ -86,7 +86,7 @@ A fresh install must not fail or throttle on day one because of account limits. 
 
 | Check | Pass condition | If it fails |
 |---|---|---|
-| **Region** | AgentCore Runtime, Memory, Gateway and Identity are available in the chosen region | Offer supported regions; or per‑pillar fallback to `oss` providers (e.g. k8s runtime, our own memory service) |
+| **Region** | AgentCore Runtime, Memory, Gateway and Identity are available in the chosen region | Offer supported regions; or per‑pillar fallback to another provider (e.g. our own memory service) |
 | **Bedrock model access** | Required Claude models are enabled in the account and region | Link to enable model access; block install until done |
 | **Bedrock quotas** | Tokens‑per‑minute and requests‑per‑minute meet the sizing profile | Show the gap; generate the Service Quotas increase requests; install in reduced‑concurrency mode until approved |
 | **Cross‑region inference vs data residency** | If the org requires data to stay in‑region, cross‑region inference profiles are disabled | Use in‑region model IDs only; warn about lower throughput |
@@ -102,25 +102,26 @@ Results are shown in the Console's **Health** page and included in support bundl
 
 ## 5. Where agents run (execution plane on AWS)
 
-> In the AgentCore flavor, each agent run is an **AgentCore Runtime session** (see 04 §3.2); steps 1–5 below describe the later non‑AWS **`oss` flavor** on Kubernetes. Runner pools apply in both; on AWS each pool is a CodeBuild project.
+Each agent run is its own **AgentCore Runtime session** ([04 §3.2](04-platform-core.md)):
 
-1. The orchestrator queues an `AgentRun` task (in the `oss` flavor, on that flavor's orchestrator queue).
-2. A runner in the **runner pool** picks it up and starts a **fresh sandbox pod** from the Stack Pack image in ECR.
-3. The agent loop (Claude Agent SDK) runs **inside the sandbox**. Reasoning calls go to **Bedrock**; tool calls (MCP) run in the sandbox.
-4. Guardrails:
-   - Kubernetes NetworkPolicy plus egress allow‑list (git host, package registries, Bedrock endpoint)
-   - workload identity giving each sandbox a narrowly scoped role for that run only
-   - token, time and cost limits.
-5. Outputs go to git and S3, the trace goes to CloudWatch/S3, and **the pod is deleted**.
+1. The orchestrator starts a session from the Stack Pack image in ECR.
+2. The agent loop (Claude Agent SDK) runs **inside the session**. Reasoning calls go to **Bedrock**. Remote tools go through **AgentCore Gateway**.
+3. Guardrails: egress allow‑list, a role for that run only, and token, time and cost limits.
+4. Outputs go to Git and S3, and the trace goes to CloudWatch. Then the session ends.
 
-**Runner pools** are defined per stage in the pipeline YAML:
+Steps that need cloud access or heavy builds run in **CodeBuild**, one project per **runner pool**.
+
+**Runner pools** are set per step in the pipeline YAML:
 ```yaml
 stages:
-  implementation: { runner_pool: default }
-  infra:          { runner_pool: deploy-nonprod }
-  deploy.prod:    { runner_pool: deploy-prod }   # only pool allowed to assume prod roles
+  build:
+    default:        { runner_pool: default }
+  ship:
+    infrastructure: { runner_pool: deploy-nonprod }
+    deploy.staging: { runner_pool: deploy-nonprod }
+    deploy.prod:    { runner_pool: deploy-prod }   # only pool allowed to assume prod roles
 ```
-- **Pools in the factory account** handle requirements, design, code, test and review.
+- **Pools in the factory account** handle Define, Design and Build.
 - **Remote pools** run in other AWS accounts or VPCs (or in GCP/Azure/on‑prem Kubernetes). They connect **outbound only** to the factory. Use them when deploy credentials or private networks must stay in a separate account.
 
 **Deploying to targets:**
@@ -137,8 +138,8 @@ stages:
 | Licence | **Apache‑2.0** for everything (decided). No `ee/` directory, no licence keys |
 | Repo | Public GitHub monorepo (Python, uv workspaces; layout in 01 §10); packs in separate repos for independent release cycles |
 | Governance | Maintainers file, CONTRIBUTING, DCO, code of conduct, public roadmap, security policy (private vulnerability reporting) |
-| Releases | Semantic versioning; signed images (cosign) on ECR Public / GHCR; Helm chart repo (`oss` flavor, later); PyPI packages for `sf` CLI and SDKs |
-| Installs | **AWS:** CloudFormation quick‑start or Terraform module (`agentcore` flavor). **Laptop:** `docker compose up` (`local` flavor). **Other platforms:** Helm with the `oss` flavor (later) |
+| Releases | Semantic versioning; signed images (cosign) on ECR Public / GHCR; PyPI packages for `sf` CLI and SDKs |
+| Installs | **AWS:** CloudFormation quick‑start or Terraform module (`agentcore` flavor). **Laptop:** `docker compose up` (`local` flavor). |
 | Model access | Bedrock by default; Anthropic API or other providers via the Model Gateway |
 | Telemetry | None by default; optional anonymous usage stats with explicit opt‑in |
 

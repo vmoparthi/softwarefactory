@@ -20,10 +20,10 @@ EKS was chosen mainly to run Temporal. ADR-0007 removed Temporal, so on AWS the 
 1. **Factory API:** FastAPI in a container image on **Lambda**, through the AWS Lambda Web Adapter, behind an **API Gateway REST API** with **AWS WAF**.
 2. **Webhooks:** separate small Lambda functions on the same API Gateway. They verify the signature, publish to EventBridge and return quickly.
 3. **Console:** static React files in **S3**, served by **CloudFront**.
-4. **Live updates:** an **API Gateway WebSocket API**. The Console falls back to polling.
+4. **Live updates:** the Console refreshes every few seconds. An API Gateway WebSocket API can be added later ([ADR-0010](0010-four-stages-and-simpler-platform.md)).
 5. **Database:** DynamoDB ([ADR-0009](0009-dynamodb-records-and-ledger.md)), so Lambda needs no connection pool, and no VPC in the Starter setup.
 6. **Deploy work** runs in **CodeBuild projects**, one per runner pool, each with its own IAM role.
-7. **No EKS and no Helm chart on AWS.** Helm is only for the later non-AWS `oss` flavor.
+7. **No EKS and no Helm chart on AWS.** A non-AWS flavor is paused.
 8. **Fargate is the fallback.** The API is an ordinary container image, so it can move without a rewrite.
 
 ## Rules this puts on the code
@@ -41,4 +41,4 @@ EKS was chosen mainly to run Temporal. ADR-0007 removed Temporal, so on AWS the 
 - ✅ One compute model for the API, webhooks, Context Engine and orchestrator.
 - ⚠️ Cold starts on the first request after a quiet period.
 - ⚠️ Setups that require private networking pay for VPC endpoints or NAT.
-- ⚠️ The later `oss` flavor needs its own packaging, and shares less deployment code with AWS.
+- ⚠️ A later non-AWS flavor would need its own packaging.

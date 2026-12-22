@@ -1,6 +1,6 @@
 # ADR-0006: Community edition first, fully open source, deployed on AWS with AgentCore
 
-- **Status:** Accepted
+- **Status:** Accepted, **updated by [ADR-0010](0010-four-stages-and-simpler-platform.md)** (`oss` flavor paused, S3 Vectors postponed)
 - **Date:** 2026-12-19
 - **Supersedes in part:** [ADR-0001](0001-aws-hosting-marketplace-open-core.md) (open‑core split; Enterprise on Marketplace first), [ADR-0002](0002-agentcore-first-provider-flavors.md) (AgentCore flavor tied to Enterprise; open source flavor second)
 

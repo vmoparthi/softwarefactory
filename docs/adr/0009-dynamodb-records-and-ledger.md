@@ -26,9 +26,9 @@ PostgreSQL was chosen mainly because Temporal needed it, and to share one databa
    |---|---|
    | `sf-core` | Orgs, projects, Work Items, runs, gates, approvals, deployments, intake events, agent registry |
    | `sf-ledger` | Feedback Records, append-only |
-   | `sf-locks` | Deploy locks, intake leases, component leases |
+   | `sf-locks` | Deploy locks, intake leases |
 3. **Moving only the ledger was rejected.** It would leave PostgreSQL running, and one approval would have to update two databases.
-4. **Storage sits behind provider interfaces** (`RecordStore`, `LedgerStore`, `LockStore`), like every other pillar. `local` uses **DynamoDB Local** in Docker. The later `oss` flavor adds a PostgreSQL implementation that passes the same conformance tests.
+4. **Storage sits behind provider interfaces** (`RecordStore`, `LedgerStore`, `LockStore`), like every other pillar. `local` uses **DynamoDB Local** in Docker. A later non-AWS flavor could add a PostgreSQL implementation that passes the same conformance tests.
 5. **Large content stays out:** artifacts, logs and long comments live in Git or S3, and records keep a reference. A DynamoDB item can hold at most 400 KB.
 
 ## Main lookups (the tables are designed around these)
@@ -66,5 +66,5 @@ Denying updates and deletes isn't enough, because a DynamoDB put can replace an 
 - ✅ New feedback reaches Evals and Memory through the change stream.
 - ⚠️ Lookups must be known early, and adding one later can mean a new index and a backfill.
 - ⚠️ Reports lag behind live data, because they use exports.
-- ⚠️ The `oss` flavor needs a second storage implementation. If running outside AWS becomes urgent, revisit this decision.
+- ⚠️ A non-AWS flavor would need a second storage implementation. If running outside AWS becomes urgent, revisit this decision.
 - ⚠️ DynamoDB Local doesn't enforce IAM, so ledger permissions are tested in a real AWS account.

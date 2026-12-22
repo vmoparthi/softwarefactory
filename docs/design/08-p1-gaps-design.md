@@ -1,7 +1,7 @@
 # Software Factory — P1 Gap Designs (v0.1 draft)
 
 > Designs for the gaps marked **P1** in [05-design-review.md](05-design-review.md): B6–B10. They are needed during the P1 walking skeleton, and fully in place by P2 ([roadmap](roadmap.md)).
-> Builds on: [01 architecture](01-architecture.md) · [04 Platform Core](04-platform-core.md) · [07 domain model](07-domain-model.md) · [ADR-0004 orchestration](../adr/0004-orchestration-temporal-on-kubernetes.md)
+> Builds on: [01 architecture](01-architecture.md) · [04 Platform Core](04-platform-core.md) · [07 domain model](07-domain-model.md) · [ADR-0007 orchestration](../adr/0007-orchestration-lambda-durable-functions.md)
 
 | # | Gap | Section | Needed in |
 |---|---|---|---|
@@ -17,10 +17,13 @@
 
 Conflicts happen at three levels.
 
-### 1.1 Inside one Work Item: parallel coder agents
-- **Ownership by the Planner.** Each task in `plan.tasks` declares a `touches` set (paths, modules or components it will write). Tasks whose write sets overlap get a dependency edge and run one after another. Only tasks with disjoint write sets run in parallel.
+### 1.1 Inside one Work Item
+**Default: one coder agent.** It works through the task plan in order, on the Work Item branch, so nothing can conflict. Long work continues in a new session from the last commit (§4).
+
+**Parallel coders are for large work only (P2)** ([ADR-0010](../adr/0010-four-stages-and-simpler-platform.md)). They're used when the plan has several independent tasks, and the design approval shows the split:
+- **Ownership comes from the task plan.** Each task in `plan.tasks` declares a `touches` set (paths, modules or components it will write). Tasks whose write sets overlap get a dependency edge and run one after another. Only tasks with disjoint write sets run in parallel.
 - **Hotspot files** that many tasks need (dependency manifests, lockfiles, route registries, DB migrations, generated code) are never edited in parallel. Tasks *request* changes to them, and a final **integration task** applies all requests in one place.
-- **Branches:**
+- **Branches** (task branches exist only for parallel work):
   ```
   main
    └─ wi/<work-item-id>                 ← Work Item branch; the PR to main comes from here
@@ -35,8 +38,8 @@ Conflicts happen at three levels.
 
 ### 1.2 Across Work Items on the same repo
 - Every Work Item PR goes through a **merge queue** (GitHub merge queue, or ours for other SCMs). Checks run against the *latest* main before merge.
-- **Stale base:** if main moved, the factory rebases automatically and re‑runs Layer 1. A rebase that changes behaviour (non‑trivial conflicts) re‑opens the Implementation gate.
-- **Component leases (advisory):** at Planning, a Work Item takes leases on the components it plans to change. A second Work Item touching a leased component gets a warning in its plan. Policy decides whether that **warns** (default) or **serialises** the two Work Items.
+- **Stale base:** if main moved, the factory rebases automatically and re‑runs Layer 1. A rebase that changes behaviour (non‑trivial conflicts) re‑opens the Build gate.
+- **No component locks.** The merge queue finds real conflicts, and the second Work Item is rebased and re‑checked.
 - **Concurrency limits:** max active Work Items per project and per repo, max agent runs per tenant. A fair scheduler stops one project starving others.
 
 ### 1.3 Deployments
@@ -75,7 +78,7 @@ Every packet opens with a **one‑screen summary**:
 
 ### 3.3 Fewer, better‑timed reviews
 - **Pipeline profiles per Work Item type:** small types (chore, dependency bump, docs) use a shorter pipeline with fewer gates. The human gate is still there, just at fewer points.
-- **Combined gates:** for small Work Items, Requirements and Design can be approved together in one packet.
+- **Combined gates:** for small Work Items, Define and Design can be approved together in one packet.
 - **Batch approvals:** similar low‑risk items (e.g. 10 dependency bumps) are reviewed together in one screen, while each still gets its own decision record.
 - **Smart routing:** by CODEOWNERS and role, with load balancing, delegation and out‑of‑office handling.
 - **SLAs and escalation** (already in gate policy): reminders, then escalation to a backup approver.
@@ -90,7 +93,7 @@ Earned autonomy is now expressed through **gate modes** (`human_approval`, `huma
 ### 4.1 Principles
 1. **Every failure has a state, an owner and a notification.** Nothing fails silently (states in 07 §2).
 2. **Idempotent steps.** Every durable‑function step carries an idempotency key; tools that are not idempotent (deploy, IaC apply, PR creation) check current state before acting.
-3. **Checkpoints in git.** Coder agents commit work‑in‑progress to their task branch at regular steps, so a crashed session resumes from the last commit, not from zero.
+3. **Checkpoints in git.** Coder agents commit work‑in‑progress to their branch at regular steps, so a crashed session resumes from the last commit, not from zero.
 4. **Pause, don't burn.** When the cause is outside the agent (outage, budget, quota), pause the run and notify rather than retrying forever.
 
 ### 4.2 Failure catalogue
@@ -124,10 +127,10 @@ Each row above has a runbook (P1: in docs; P3: linked from the Console's Health 
 ### 5.2 Monorepos
 - Components are paths or packages inside one repo; CODEOWNERS per path drives review routing.
 - **Affected‑graph builds:** use the repo's own tool (Nx, Turborepo, Bazel, Gradle) through the Stack Pack to build and test only what a change affects. Fall back to a full build when unknown.
-- Component leases (§1.2) work at path level, so many Work Items can run in one monorepo without stepping on each other.
+- Many Work Items can run in one monorepo. The merge queue (§1.2) handles the ones that touch the same files.
 
 ### 5.3 Changes across repos
-- Planner tasks carry a `repo`. The plan orders tasks by the dependency graph: **providers before consumers** (e.g. library → publish → services that use it).
+- Tasks in the plan carry a `repo`. The plan orders tasks by the dependency graph: **providers before consumers** (e.g. library → publish → services that use it).
 - A **change set** groups the linked PRs of one Work Item:
   - All PRs must pass their gates and be green before **any** of them merges.
   - Merge order follows the dependency graph; versions are published in between when needed.
@@ -138,6 +141,6 @@ Each row above has a runbook (P1: in docs; P3: linked from the Console's Health 
 ---
 
 ## 6. What changes in other docs
-- 07 domain model: `plan.tasks` gains `touches[]` and `repo`; new entities **ChangeSet** and **ComponentLease**; `Paused` flag already present.
+- 07 domain model: `plan.tasks` gains `touches[]` and `repo`; new entity **ChangeSet**; `Paused` flag already present.
 - Gate policy (01 §4): new keys `profiles` (per Work Item type), `batch_approval`, `earned_autonomy` (off by default), `freeze_windows`.
 - 04 Orchestration: deploy lock and merge‑queue workflows; stall detector in the Runtime launcher.

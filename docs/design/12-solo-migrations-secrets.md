@@ -87,8 +87,8 @@ secrets:
 ```
 
 **How it works**
-1. The agent adds the reference above. The Infra stage creates an **empty** secret for each environment.
-2. The Infra gate lists secrets that still need a value. A person sets them directly in the cloud's secret store, **not** in the Console, a GitHub comment or a chat.
+1. The agent adds the reference above. The Infrastructure step in Ship creates an **empty** secret for each environment.
+2. Before each deployment, the factory lists secrets that still need a value, and waits. A person sets them directly in the cloud's secret store, **not** in the Console, a GitHub comment or a chat.
 3. The deploy check confirms that every secret **has** a value, without reading it.
 4. The app reads its secrets at run time with its own role. Each environment has its own secrets and role.
 

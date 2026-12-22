@@ -14,15 +14,14 @@
 | **WorkItem** | `id`, `projectId`, `type` (new_project, feature, bug, hotfix, refactor, upgrade, migration, onboarding), `title`, `intent`, `requestedBy`, `priority`, `state`, `pipelineTemplate@ver`, `source` (person or trigger rule), `intakeEvents[]` | Created by a person or from Intake Events |
 | **PipelineRun** | `id`, `workItemId`, `template@ver`, `state`, `currentStages[]`, `attempt` | One per Work Item attempt; keeps its template version |
 | **StageRun** | `id`, `pipelineRunId`, `stage`, `state`, `attempt`, `rootCauseOf[]`, `inputs[]` (artifact refs), `outputs[]` | A new StageRun per rework or reroute attempt |
-| **AgentRun** | `id`, `stageRunId`, `agent@ver`, `model`, `sessionRef`, `contextManifestRef`, `onBehalfOf`, `state`, `cost`, `traceId` | One isolated session each |
+| **AgentRun** | `id`, `stageRunId`, `step`, `agent@ver`, `model`, `sessionRef`, `contextManifestRef`, `onBehalfOf`, `state`, `cost`, `traceId` | One isolated session each |
 | **Artifact** | `id`, `type`, `schemaVersion`, `location` (git path + commit, or object key), `producedBy`, `status: current \| stale \| superseded`, `links[]` | Typed; validated against the schemas in §4 |
 | **GateEvaluation** | `id`, `stageRunId`, `policy@ver`, **`mode`** (`human_approval` \| `human_on_exception` \| `automated`), `exceptionTriggersHit[]`, `state`, `checks[]`, `aiReview`, `approvals[]`, `decision`, `decidedBy` (`human` \| `policy`), `sampledForAudit` | One per gate attempt; see gate modes in 01 §4 |
 | **FeedbackRecord** | see §5 | Append‑only Ledger |
 | **Approval / Waiver** | `who`, `role`, `decision`, `at`, `channel`, `selfApproved` ([12 §1](12-solo-migrations-secrets.md)); Waiver: `rule`, `justification`, `expiresAt` | |
-| **Deployment** | `id`, `environment`, `version`, `state`, `lockId`, `rollbackOf?` | Created by the Deploy stage |
+| **Deployment** | `id`, `environment`, `version`, `state`, `lockId`, `rollbackOf?` | Created by the Deploy step in Ship |
 | **ChangeSet** | `id`, `workItemId`, `pullRequests[]` (repo, PR, merge order), `state`, `rollbackSet[]` | Groups linked PRs across repos ([08 §5.3](08-p1-gaps-design.md)) |
-| **ComponentLease** | `component`, `workItemId`, `mode: warn \| exclusive`, `expiresAt` | Advisory lock taken at Planning ([08 §1.2](08-p1-gaps-design.md)) |
-| **AgentDefinition** | `name@ver`, `stage`, `prompt ref`, `tools[]`, `modelRoute`, `outputSchema`, `evalStatus`, `approvalStatus` | Registry entry (04 §3.9) |
+| **AgentDefinition** | `name@ver`, `stage`, `step`, `prompt ref`, `tools[]`, `modelRoute`, `outputSchema`, `evalStatus`, `approvalStatus` | Registry entry (04 §3.9) |
 | **MemoryRecord** | `scope`, `type`, `content`, `source`, `status: active \| proposed \| retired` | 04 §3.6 |
 
 **Traceability links** (`Artifact.links[]`): `story → design section → task → commit → test → deployment`, plus `feedback → memory → rule`. These links drive context assembly, stale marking on reroute, and audit evidence.
@@ -33,13 +32,12 @@
 ```mermaid
 stateDiagram-v2
   [*] --> Draft
-  Draft --> Clarifying: submitted
-  Clarifying --> Ready: intake gate approved
-  Clarifying --> Cancelled
+  Draft --> Ready: submitted, and confirmed if needed
+  Draft --> Cancelled
   Ready --> InProgress: pipeline started
-  InProgress --> Blocked: escalation / budget exhausted / dependency
+  InProgress --> Blocked: question for a person / escalation / budget exhausted / dependency
   Blocked --> InProgress: unblocked
-  InProgress --> Delivered: final gate approved (merged or deployed)
+  InProgress --> Delivered: live in the last environment, or merged if there is no Ship stage
   InProgress --> Rejected: gate rejected with stop
   InProgress --> Cancelled
   Delivered --> [*]
@@ -57,7 +55,7 @@ stateDiagram-v2
   Failed --> Running: retry (within limit)
   Failed --> Escalated: retries exhausted
   Checking --> AIReview: Layer 1 passed
-  Checking --> Rework: Layer 1 failed
+  Checking --> Rework: Layer 1 failed (only affected steps re-run)
   AIReview --> AwaitingHuman: no blocking findings (mode human_approval, or an exception trigger hit)
   AIReview --> Passed: no blocking findings and no trigger (mode human_on_exception / automated)
   AIReview --> Rework: blocking findings
@@ -74,6 +72,8 @@ stateDiagram-v2
   Stopped --> [*]
 ```
 Rules:
+- **Ship** is approved before the last environment. After `Passed`, the Deployment (§2.4) runs and is verified, and rolls back by itself if verification fails.
+- **Build** can only pass when every step is green on the head commit of the pull request.
 - **Rerouted** ends this StageRun; the PipelineRun starts a new StageRun at the target stage, and every artifact downstream of the target is marked `stale`.
 - If any downstream Deployment exists, a reroute instead creates a **fix‑forward Work Item** or rollback (never silent changes to deployed state).
 - **Paused** is a cross‑cutting flag (budget exhausted, model outage, policy change) that freezes a run without changing its state.
@@ -88,20 +88,20 @@ Rules:
 
 Every stage declares required outputs. A StageRun cannot leave `Running` unless its outputs validate (schema), and the gate's Layer 1 checks those outputs first.
 
-| Stage | Required artifacts (P1 in bold) |
-|---|---|
-| Intake | **`intake.brief`** |
-| Requirements | **`requirements.prd`** |
-| Design | **`design.architecture`**, **`design.adr[]`**, `design.api_contract[]`, `design.deployment_spec` |
-| Planning | `plan.tasks` (each task has `repo`, `touches[]`, `depends_on[]`, `stories[]`) |
-| Implementation | **`code.change`** (branch + PR), `code.change_summary` |
-| Testing | `test.report`, `test.traceability` |
-| Security | `security.report`, `security.threat_model_delta` |
-| Review | `review.verdict` |
-| Build | `build.artifact`, `build.sbom`, `build.provenance` |
-| Infra | `infra.plan`, `infra.cost_delta` |
-| Deploy | `deploy.record` |
-| Onboarding | `onboarding.profile`, `onboarding.baseline`, `onboarding.architecture_summary`, `onboarding.pack_overlay` |
+| Stage | Step | Required artifacts (P1 in bold) |
+|---|---|---|
+| **Define** | Clarify | **`intake.brief`** |
+| | Requirements | **`requirements.prd`** |
+| **Design** | Architecture | **`design.architecture`**, **`design.adr[]`**, `design.api_contract[]`, `design.deployment_spec` |
+| | Plan | **`plan.tasks`** |
+| **Build** | Code | **`code.change`** (branch + PR) |
+| | Test | `test.report`, `test.traceability` (P1: test results in the PR checks) |
+| | Security | `security.report`, `security.threat_model_delta` (P1: secret and dependency scans in the PR checks) |
+| | Review | **`review.verdict`** (stored as `aiReview` on the GateEvaluation) |
+| **Ship** | Package | `build.artifact`, `build.sbom`, `build.provenance` |
+| | Infrastructure | `infra.plan`, `infra.cost_delta` |
+| | Deploy | `deploy.record` |
+| Onboarding | | `onboarding.profile`, `onboarding.baseline`, `onboarding.architecture_summary`, `onboarding.pack_overlay` |
 
 ## 4. Artifact schemas (P1 stages)
 
@@ -172,7 +172,21 @@ consequences: [string]
 ```
 Layer 1 checks: every *must* story covered; no PII field without a store that supports encryption; deployment spec valid; cost within project budget.
 
-### 4.4 `code.change`
+### 4.4 `plan.tasks`
+```yaml
+type: plan.tasks
+schemaVersion: 1
+tasks:
+  - id: t-1
+    title: string
+    repo: string
+    stories: [S-1]               # at least one
+    depends_on: [task_id]
+    touches: [path_glob]         # lets independent tasks run in parallel (P2)
+```
+Layer 1 checks: every *must* story has a task; every task links to a story; no cycles.
+
+### 4.5 `code.change`
 ```yaml
 type: code.change
 schemaVersion: 1
@@ -181,7 +195,7 @@ branch: string
 pull_request: url
 base_commit: sha
 head_commit: sha
-tasks: [task_id]                 # from plan.tasks (or story ids in P1)
+tasks: [task_id]                 # from plan.tasks
 stories: [S-1]
 files_changed: [{ path, change: enum[add, modify, delete] }]
 new_dependencies: [{ name, version, licence }]
@@ -202,7 +216,7 @@ work_item_id: uuid
 decision: enum[approve, request_changes, reject, reroute, take_over]
 comments:
   - { anchor: { artifact_id, path?, line?, section? }, text, category: enum[requirements, architecture, correctness, security, style, cost, test_gap, other], severity: enum[blocking, non_blocking] }
-reroute: { target_stage, reason, root_cause_stage }     # when decision = reroute
+reroute: { target_stage, target_step?, reason, root_cause_step }     # when decision = reroute
 human_edit: { commit_sha? , diff_ref? }                  # when decision = take_over
 context: { agent: name@ver, model, context_manifest_ref, ai_review_verdict, ai_review_score }
 reviewer: { user_id, role }
@@ -220,7 +234,7 @@ created_at: timestamp
 ```
 
 ## 6. Storage
-Entities live in DynamoDB: `sf-core` (records), `sf-ledger` (FeedbackRecord) and `sf-locks` (ComponentLease, deploy and intake locks). Keys, main lookups and consistency rules: [ADR-0009](../adr/0009-dynamodb-records-and-ledger.md).
+Entities live in DynamoDB: `sf-core` (records), `sf-ledger` (FeedbackRecord) and `sf-locks` (deploy and intake locks). Keys, main lookups and consistency rules: [ADR-0009](../adr/0009-dynamodb-records-and-ledger.md).
 
 ## 7. Versioning rules
 - Every artifact carries `schemaVersion`; schema changes are additive within a major version.
