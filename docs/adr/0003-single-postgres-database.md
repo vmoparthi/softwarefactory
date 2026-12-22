@@ -1,6 +1,6 @@
 # ADR-0003: One PostgreSQL database; RDS or Aurora on AWS
 
-- **Status:** Accepted; updated by [ADR-0007](0007-orchestration-lambda-durable-functions.md): workflow state now lives in Lambda durable functions, not Postgres
+- **Status:** Superseded by [ADR-0009](0009-dynamodb-records-and-ledger.md) (DynamoDB). Kept for history; PostgreSQL remains the plan for the non‑AWS `oss` flavor.
 - **Date:** 2026-12-19
 - **Builds on:** [ADR-0001](0001-aws-hosting-marketplace-open-core.md), [ADR-0002](0002-agentcore-first-provider-flavors.md)
 

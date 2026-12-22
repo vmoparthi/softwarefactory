@@ -10,7 +10,7 @@ ADR‑0001 planned an open‑core model: a limited open source Community edition
 ## Decision
 1. **Community edition first.** It is the first thing released.
 2. **Fully open source.** SSO (SAML/OIDC) and SCIM, **multi‑tenancy**, **guardrails** (org policies that lower levels cannot weaken, waivers, risk scoring) and **compliance** (Policy Packs, evidence export) are all in the open source edition. There is no `ee/` directory and no licence key.
-3. **AWS is the reference deployment**, installed into the user's own AWS account (CloudFormation quick‑start or Terraform module), with **AgentCore as the default providers** (Runtime, Memory, Gateway, Identity, Observability) plus EKS, PostgreSQL (RDS/Aurora), S3, S3 Vectors, Bedrock and EventBridge.
+3. **AWS is the reference deployment**, installed into the user's own AWS account (CloudFormation quick‑start or Terraform module), with **AgentCore as the default providers** (Runtime, Memory, Gateway, Identity, Observability) plus Lambda and API Gateway ([ADR-0008](0008-control-plane-lambda-api-gateway.md)), DynamoDB ([ADR-0009](0009-dynamodb-records-and-ledger.md)), S3, S3 Vectors, Bedrock and EventBridge.
 4. **Flavors:**
    - `agentcore`: the default Community deployment on AWS (P1+)
    - `local`: laptops, CI and contributors (P1+)

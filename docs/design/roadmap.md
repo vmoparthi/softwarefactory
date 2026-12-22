@@ -1,7 +1,7 @@
 # Software Factory — Roadmap (single source of truth)
 
 > This is the **only** roadmap. Other design docs link here instead of keeping their own.
-> Decisions: [ADR-0001](../adr/0001-aws-hosting-marketplace-open-core.md) (AWS) · [ADR-0002](../adr/0002-agentcore-first-provider-flavors.md) (provider flavors) · [ADR-0003](../adr/0003-single-postgres-database.md) (one Postgres) · [ADR-0007](../adr/0007-orchestration-lambda-durable-functions.md) (Lambda durable functions; replaces ADR-0004 Temporal) · [ADR-0005](../adr/0005-python-core-language.md) (Python) · [ADR-0006](../adr/0006-community-first-fully-open-source.md) (**Community first, fully open source, AgentCore on AWS**) · [ADR-0008](../adr/0008-control-plane-lambda-api-gateway.md) (control plane on Lambda + API Gateway)
+> Decisions: [ADR-0001](../adr/0001-aws-hosting-marketplace-open-core.md) (AWS) · [ADR-0002](../adr/0002-agentcore-first-provider-flavors.md) (provider flavors) · [ADR-0009](../adr/0009-dynamodb-records-and-ledger.md) (DynamoDB; replaces ADR-0003 Postgres) · [ADR-0007](../adr/0007-orchestration-lambda-durable-functions.md) (Lambda durable functions; replaces ADR-0004 Temporal) · [ADR-0005](../adr/0005-python-core-language.md) (Python) · [ADR-0006](../adr/0006-community-first-fully-open-source.md) (**Community first, fully open source, AgentCore on AWS**) · [ADR-0008](../adr/0008-control-plane-lambda-api-gateway.md) (control plane on Lambda + API Gateway)
 
 ## Phases at a glance
 
@@ -19,16 +19,16 @@
 - Architecture, capabilities, AWS deployment, Platform Core ([01](01-architecture.md)–[04](04-platform-core.md))
 - Design review and gap register ([05](05-design-review.md)), threat model ([06](06-security-threat-model.md)), domain model ([07](07-domain-model.md)), P1 gap designs ([08](08-p1-gaps-design.md)), Stack Packs ([09](09-stack-packs.md)), intake and triggers ([10](10-intake-and-triggers.md)), code to build ([11](11-code-to-build.md))
 - Solo users, database changes, app secrets ([12](12-solo-migrations-secrets.md))
-- ADR-0001 … ADR-0008
+- ADR-0001 … ADR-0009
 
 ## P1: Walking skeleton (Python)
 **Platform Core**
 - Provider `Protocol`s + pytest conformance suite (runs against `local` and `agentcore`)
-- **`local` flavor:** Docker sandboxes, SAM local for durable functions, Postgres, fake + real model providers, our MCP Gateway
+- **`local` flavor:** Docker sandboxes, SAM local for durable functions, DynamoDB Local, fake + real model providers, our MCP Gateway
 - **`agentcore` flavor:** AgentCore Runtime sessions, AgentCore Gateway (git, GitHub, test tools), AgentCore Memory (run + project scope), AgentCore Identity for agent runs, Bedrock Model Gateway with cost tags and budgets, CloudWatch/OTel traces
 - Orchestration with Lambda durable functions; Gate Engine with three layers and **gate modes** (human approval by default); Cedar tool‑call checks; OPA gate policies; audit log
 - Feedback Ledger + rework and reroute loops
-- Single Postgres
+- DynamoDB tables for records, Feedback Ledger and locks
 - `solo` policy profile, so one person can use the factory ([12 §1](12-solo-migrations-secrets.md))
 
 **Delivery**
@@ -91,7 +91,7 @@
 - DORA and value metrics; chargeback reports
 - HA reference deployment, backup/DR runbooks, upgrade path (N‑1 → N), support bundle export
 - Blueprints
-- `oss` flavor work starts (k8s sandboxes, Keycloak, OpenBao, pgvector, OTel/Grafana)
+- `oss` flavor work starts (k8s sandboxes, Keycloak, OpenBao, PostgreSQL stores with pgvector, OTel/Grafana)
 
 **Before 1.0:** external pen test and red‑team exercise (06 §6).
 

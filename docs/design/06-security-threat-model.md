@@ -14,8 +14,8 @@ The factory holds, in one place: **write access to source code**, **the ability 
 | Customer source code and artifacts | Git, S3 | IP theft; backdoors in products |
 | Cloud deploy credentials (STS roles) | Identity / STS | Takeover of customer environments |
 | SCM / tracker OAuth tokens | Token vault | Repo tampering, data theft |
-| Gate decisions and approvals | Postgres, audit store | Unreviewed changes reach production |
-| Policies, agent definitions, prompts, procedural memory | Git, Postgres, Memory | Every future agent run behaves differently |
+| Gate decisions and approvals | DynamoDB, audit store | Unreviewed changes reach production |
+| Policies, agent definitions, prompts, procedural memory | Git, DynamoDB, Memory | Every future agent run behaves differently |
 | Packs (Stack, Cloud, Tool, Agent) | Pack Registry | Supply‑chain compromise of every project using them |
 | Model inputs and outputs | Bedrock, traces | Leakage of code and secrets |
 | Audit log | S3 Object Lock | Loss of accountability and evidence |
@@ -34,7 +34,7 @@ flowchart LR
   subgraph CP[Control plane - trusted]
     API[API] --> Orch[Orchestrator] --> Gate[Gate Engine]
     Pol[Policy engine]
-    Ledger[(Postgres)]
+    Ledger[(DynamoDB)]
   end
   subgraph EX[Execution - semi-trusted, assume compromised]
     Sess[Agent session / sandbox]

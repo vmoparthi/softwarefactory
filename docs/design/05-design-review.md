@@ -14,10 +14,10 @@
 |---|---|---|---|---|
 | A1 | Four separate roadmaps that disagree (01 P1 = "local Docker sandbox"; 04 P1 = AgentCore Runtime; 02 says self‑hosted in P1) | 01 §11, 02 §6, 03 §7, 04 §5 | Keep **one** roadmap doc (`roadmap.md`); others link to it | ✅ [roadmap.md](roadmap.md) created; other docs link to it |
 | A2 | Edition table implies Community is usable from day one, but ADR‑0002 moves it to P3 | 03 §2 | Add an "available from" row | ✅ "Available from" row added to 03 §2 |
-| A3 | Starter profile uses Aurora Serverless v2; the agreed default is RDS PostgreSQL for Starter, Aurora for Standard/Enterprise, standard Postgres 15+ only in code | 03 §4 | Update sizing table and service table | ✅ 03 sizing/service tables updated; [ADR-0003](../adr/0003-single-postgres-database.md) |
+| A3 | Starter profile uses Aurora Serverless v2; the agreed default is RDS PostgreSQL for Starter, Aurora for Standard/Enterprise, standard Postgres 15+ only in code | 03 §4 | Update sizing table and service table | ✅ Fixed at the time; since replaced by DynamoDB ([ADR-0009](../adr/0009-dynamodb-records-and-ledger.md)) |
 | A4 | 01 tech stack still says "Docker locally" sandboxes and generic runner pods | 01 §5, §9 | Point to 04 provider map | ✅ 01 §5 and §9 point to the 04 provider map |
 | A5 | 02 capability IDs (F1…X) aren't mapped to the 12 Core pillars in 04; two overlapping taxonomies | 02 vs 04 | Add a pillar column to 02 or merge the overlapping sections into 04 | ✅ Mapping table added to 02 (before §3) |
-| A6 | Agreed in discussion but not written down: Human Feedback Loop, Evaluation moved to Trust plus expanded evals, "why one Postgres" | 04 | Write them into 04 (+ ADR‑0003 for the database) | ✅ 04 §3.10 (Evaluation, moved to Trust), §3.13 (Feedback Loop); ADR-0003 |
+| A6 | Agreed in discussion but not written down: Human Feedback Loop, Evaluation moved to Trust plus expanded evals, "why one Postgres" | 04 | Write them into 04 (+ ADR‑0003 for the database) | ✅ 04 §3.10 (Evaluation, moved to Trust), §3.13 (Feedback Loop); ADR-0003, since replaced by [ADR-0009](../adr/0009-dynamodb-records-and-ledger.md) |
 
 ## B. Gaps in the design
 
@@ -89,3 +89,4 @@ Designed in [08-p1-gaps-design.md](08-p1-gaps-design.md): concurrency and confli
 | B23 | How automatic sources (trackers, schedules, CVEs, alerts) become Work Items: triage, de‑duplication, limits, confirmation | ✅ Designed in [10-intake-and-triggers.md](10-intake-and-triggers.md) |
 | B24 | Any project without a matching Stack Pack | ✅ Generic fallback pack, [09 §6](09-stack-packs.md) |
 | B25 | How the four gates on one PR map to human approvals in GitHub; branch, merge and build flow | ✅ Designed in [11-code-to-build.md](11-code-to-build.md) |
+| B26 | The Feedback Ledger had a field to be filled in later, so it wasn't truly append‑only; and PostgreSQL was the last always‑on server | ✅ Fixed in [ADR-0009](../adr/0009-dynamodb-records-and-ledger.md) and [07 §5](07-domain-model.md) |

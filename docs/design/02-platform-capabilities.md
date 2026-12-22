@@ -332,7 +332,7 @@ Phase key: **P1** walking skeleton · **P2** full SDLC on one cloud · **P3** mu
 |---|---|---|
 | Deployment models | Self‑hosted (Helm/Docker Compose) and multi‑tenant SaaS | P1 (self‑hosted) / P4 |
 | High availability | Stateless services, durable workflow store, multi‑zone | P3 |
-| Backup & disaster recovery | Postgres, workflow history, artifact store | P3 |
+| Backup & disaster recovery | DynamoDB, workflow history, artifact store | P3 |
 | Upgrades | Zero‑downtime upgrades; workflow version compatibility | P3 |
 | Data residency | Region‑pinned tenants | P4 |
 | Platform SLOs | API availability, gate notification latency, run start latency | P3 |

@@ -4,7 +4,7 @@
 
 ## 1. Decisions in one paragraph
 
-The first release is the **open source Community edition**, which users install into **their own AWS account**. It uses **AgentCore** for runtime, memory, tool gateway, identity and observability, plus Lambda, API Gateway, PostgreSQL, S3, S3 Vectors, Bedrock and EventBridge. **Enterprise‑grade features are open source too**: SSO, multi‑tenancy, guardrails and compliance. A non‑AWS `oss` flavor comes later for portability. Projects the factory *builds* can still deploy to **any cloud** through Cloud Packs. The commercial model (Marketplace listing with support, SaaS, support contracts) is decided later.
+The first release is the **open source Community edition**, which users install into **their own AWS account**. It uses **AgentCore** for runtime, memory, tool gateway, identity and observability, plus Lambda, API Gateway, DynamoDB, S3, S3 Vectors, Bedrock and EventBridge. **Enterprise‑grade features are open source too**: SSO, multi‑tenancy, guardrails and compliance. A non‑AWS `oss` flavor comes later for portability. Projects the factory *builds* can still deploy to **any cloud** through Cloud Packs. The commercial model (Marketplace listing with support, SaaS, support contracts) is decided later.
 
 ---
 
@@ -48,7 +48,7 @@ There is **no feature split**: one codebase, no licence keys, no `ee/` directory
 
 ![Software Factory on AWS: a request enters through GitHub or the Console, a Lambda durable function runs twelve stages, and each stage does the work, passes a gate and ships](../diagrams/aws-architecture.svg)
 
-Editable source: [aws-architecture.drawio](../diagrams/aws-architecture.drawio) (open it in [draw.io](https://app.diagrams.net)). To keep it readable, the diagram leaves out RDS Proxy, WAF, networking and the feedback loop into Evals.
+Editable source: [aws-architecture.drawio](../diagrams/aws-architecture.drawio) (open it in [draw.io](https://app.diagrams.net)). To keep it readable, the diagram leaves out WAF, networking and the feedback loop into Evals.
 
 **Not on AWS:** there is no EKS cluster and no Helm chart ([ADR-0008](../adr/0008-control-plane-lambda-api-gateway.md)).
 
@@ -60,7 +60,7 @@ Editable source: [aws-architecture.drawio](../diagrams/aws-architecture.drawio) 
 | Console | Static files on **S3 + CloudFront** | |
 | Deploy runners | **CodeBuild** projects, one per runner pool | Each has its own IAM role |
 | Agent sandboxes | **AgentCore Runtime** sessions (AgentCore flavor, P1+). Kubernetes with gVisor/Kata is the non‑AWS `oss` flavor (later) | See §5 and [04 §3.2](04-platform-core.md) |
-| Database | **One PostgreSQL 15+** ([ADR-0003](../adr/0003-single-postgres-database.md)): RDS PostgreSQL (Starter), Aurora PostgreSQL (Standard/Enterprise), or the customer's own | Factory records, Feedback Ledger. Code uses standard Postgres only. **RDS Proxy** for Standard and Large; capped Lambda concurrency for Starter |
+| Database | **DynamoDB**, on‑demand: `sf-core`, `sf-ledger`, `sf-locks` ([ADR-0009](../adr/0009-dynamodb-records-and-ledger.md)) | Records, Feedback Ledger and locks. Reports use exports to S3 with **Athena** |
 | Workflows | **Lambda durable functions** (orchestrator) + plain **Lambda** for short jobs | Serverless; no charge while waiting for approvals ([ADR-0007](../adr/0007-orchestration-lambda-durable-functions.md)) |
 | Artifacts | **S3** (with versioning and Object Lock for audit) | |
 | Images | **ECR** | Factory images and Stack Pack sandbox images |
@@ -75,10 +75,9 @@ Editable source: [aws-architecture.drawio](../diagrams/aws-architecture.drawio) 
 ### Sizing profiles (initial targets, to validate)
 | Profile | For | Shape |
 |---|---|---|
-| **Starter** | One team, evaluation | Single‑AZ, no RDS Proxy, **RDS PostgreSQL single instance**, 5 concurrent agent runs |
-| **Standard** | Several teams | Multi‑AZ, **Aurora PostgreSQL Serverless v2**, 25 concurrent runs |
-| **Large** | Many teams, compliance | Multi‑AZ, **Aurora PostgreSQL provisioned** (Global Database optional), separate deploy runner pools per business unit, PrivateLink, customer KMS keys, 100+ concurrent runs |
-| **Bring your own DB** | Customers with a Postgres standard | Any reachable PostgreSQL 15+ endpoint |
+| **Starter** | One team, evaluation | On‑demand DynamoDB, no VPC for the control plane, 5 concurrent agent runs |
+| **Standard** | Several teams | On‑demand DynamoDB, 25 concurrent runs |
+| **Large** | Many teams, compliance | DynamoDB with optional global tables for DR, separate deploy runner pools per business unit, PrivateLink, customer KMS keys, 100+ concurrent runs |
 
 ---
 
@@ -87,7 +86,7 @@ A fresh install must not fail or throttle on day one because of account limits. 
 
 | Check | Pass condition | If it fails |
 |---|---|---|
-| **Region** | AgentCore Runtime, Memory, Gateway and Identity are available in the chosen region | Offer supported regions; or per‑pillar fallback to `oss` providers (e.g. k8s runtime, Postgres memory) |
+| **Region** | AgentCore Runtime, Memory, Gateway and Identity are available in the chosen region | Offer supported regions; or per‑pillar fallback to `oss` providers (e.g. k8s runtime, our own memory service) |
 | **Bedrock model access** | Required Claude models are enabled in the account and region | Link to enable model access; block install until done |
 | **Bedrock quotas** | Tokens‑per‑minute and requests‑per‑minute meet the sizing profile | Show the gap; generate the Service Quotas increase requests; install in reduced‑concurrency mode until approved |
 | **Cross‑region inference vs data residency** | If the org requires data to stay in‑region, cross‑region inference profiles are disabled | Use in‑region model IDs only; warn about lower throughput |
@@ -95,7 +94,7 @@ A fresh install must not fail or throttle on day one because of account limits. 
 | **Runtime image limits** | Stack Pack runtime images fit AgentCore image size limits | Slim the image or route heavy steps to CodeBuild |
 | **Networking** | VPC endpoints (or NAT egress) reach Bedrock, AgentCore, ECR, S3, git host | Generate the missing endpoint resources |
 | **IAM** | The installer role can create the listed resources; no SCP blocks them | Print the exact denied actions |
-| **Database** | Postgres 15+ reachable, required extensions available | Suggest RDS/Aurora settings |
+| **DynamoDB** | Table and throughput quotas meet the sizing profile; point‑in‑time recovery is on | Generate the quota requests |
 
 Results are shown in the Console's **Health** page and included in support bundles. Limits and quotas are read live from AWS, never hard‑coded, because they change.
 

@@ -224,7 +224,7 @@ flowchart TB
   end
 
   subgraph Data[State]
-    PG[(Postgres - metadata)]
+    PG[(DynamoDB - records, Feedback Ledger)]
     Git[(Project git repos - source of truth)]
     Obj[(Object store - logs, reports, packets)]
     Vault[(Secrets - Vault / cloud KMS)]
@@ -255,13 +255,13 @@ flowchart TB
 | **Orchestrator** | **Lambda durable functions**: one durable execution per Work Item; callbacks for approvals ([ADR-0007](../adr/0007-orchestration-lambda-durable-functions.md)) |
 | **Each stage** | **Context Engine** (Lambda + **S3 Vectors** + Git + Memory) → **AgentCore Runtime** running a Claude agent on **Bedrock** → tools through **AgentCore Gateway + Policy (Cedar) + Identity** |
 | **Gate** | **CodeBuild** checks → AI reviewer (separate Claude agent) → person approves in the **GitHub PR**; the review webhook resumes the durable execution ([11](11-code-to-build.md)) |
-| **Memory, records, observability** | **AgentCore Memory** (task episodes, facts, approved rules, feedback); **RDS/Aurora PostgreSQL** (records, Feedback Ledger) + **S3** (artifacts, audit with Object Lock); **CloudWatch** (traces, cost) |
+| **Memory, records, observability** | **AgentCore Memory** (task episodes, facts, approved rules, feedback); **DynamoDB** (records, Feedback Ledger, [ADR-0009](../adr/0009-dynamodb-records-and-ledger.md)) + **S3** (artifacts, audit with Object Lock); **CloudWatch** (traces, cost) |
 | **Evals** (beside the pipeline) | Datasets in **S3**; runner as a **Lambda durable function**; scoring with **AgentCore Evaluations**; canary by the orchestrator; online evals + **CloudWatch** alarms → promote or roll back ([04 §3.10](04-platform-core.md)) |
 | **After merge** | **CodeBuild** (image, SBOM, signing with **KMS**) → **ECR** (store and scan) → Deploy through a Cloud Pack |
 
 ![Software Factory on AWS: a request enters through GitHub or the Console, a Lambda durable function runs twelve stages, and each stage does the work, passes a gate and ships](../diagrams/aws-architecture.svg)
 
-Editable source: [aws-architecture.drawio](../diagrams/aws-architecture.drawio) (open it in [draw.io](https://app.diagrams.net)). To keep it readable, the diagram leaves out RDS Proxy, WAF, networking and the feedback loop into Evals.
+Editable source: [aws-architecture.drawio](../diagrams/aws-architecture.drawio) (open it in [draw.io](https://app.diagrams.net)). To keep it readable, the diagram leaves out WAF, networking and the feedback loop into Evals.
 
 ### Components
 - **Orchestrator:** **AWS Lambda durable functions** ([ADR-0007](../adr/0007-orchestration-lambda-durable-functions.md)). Each Pipeline Run is one durable execution written in Python; each Stage is a child context; human gates are *callbacks* that can wait for days with no compute charge. Gives checkpoints, retries, timeouts and resume.
@@ -277,7 +277,7 @@ Editable source: [aws-architecture.drawio](../diagrams/aws-architecture.drawio) 
 
 ### Source of truth
 - **Git** holds all human‑readable artifacts (specs, ADRs, code, IaC, pipeline config). Each stage works on a branch and opens a PR, so the human gate *can be* the PR review.
-- **Postgres** holds run state, gate decisions and indexes. **The object store** holds large logs and reports.
+- **DynamoDB** holds run state, gate decisions and indexes. **The object store** holds large logs and reports.
 
 ---
 
@@ -336,9 +336,9 @@ Initial pack set (proposed): Stacks: Node/TS API, Python API, React SPA. Clouds:
 | Agents | **Claude Agent SDK** + MCP tools | Built for tool‑using, multi‑step coding agents |
 | Policy | **Cedar** (runtime authorisation) + **OPA / Rego** (gates, IaC) | See [04 §3.8](04-platform-core.md) |
 | IaC | **OpenTofu/Terraform** first, Pulumi optional | Widest multi‑cloud coverage |
-| Hosting | **AWS**: Lambda + API Gateway (control plane, [ADR-0008](../adr/0008-control-plane-lambda-api-gateway.md)), **AgentCore** (runtime, gateway, memory, identity, observability), PostgreSQL, S3, Secrets Manager/KMS, EventBridge ([ADR-0001](../adr/0001-aws-hosting-marketplace-open-core.md)) | No servers to run except the database |
+| Hosting | **AWS**: Lambda + API Gateway (control plane, [ADR-0008](../adr/0008-control-plane-lambda-api-gateway.md)), **AgentCore** (runtime, gateway, memory, identity, observability), DynamoDB, S3, Secrets Manager/KMS, EventBridge ([ADR-0001](../adr/0001-aws-hosting-marketplace-open-core.md)) | No always‑on servers |
 | Models | **Amazon Bedrock** (Claude) by default; Anthropic API optional | Data and token billing stay in the customer's AWS account |
-| Data | One PostgreSQL 15+ (RDS or Aurora on AWS) + S3 ([ADR-0003](../adr/0003-single-postgres-database.md)) | Boring, portable |
+| Data | **DynamoDB** + S3 ([ADR-0009](../adr/0009-dynamodb-records-and-ledger.md)) | Serverless; no connections to manage |
 | Sandboxes | AgentCore Runtime (`agentcore`), Docker (`local`), k8s + gVisor/Kata → Firecracker (`oss`) | See [04 §2](04-platform-core.md) |
 | Console | React + TypeScript (client generated from the API's OpenAPI spec) | The only TypeScript component |
 
@@ -357,7 +357,7 @@ softwarefactory/                 # public GitHub repo, Apache-2.0
     sf_core_sdk/                 # provider Protocols + conformance test suite
     sf_providers_agentcore/      # AgentCore, Bedrock, S3 Vectors, EventBridge… (only place boto3 is allowed)
     sf_providers_local/          # Docker sandboxes, fake models, file vault
-    sf_providers_oss/            # k8s sandboxes, pgvector, Keycloak, OpenBao (later)
+    sf_providers_oss/            # k8s sandboxes, PostgreSQL stores, pgvector, Keycloak, OpenBao (later)
     sf_gate_engine/
     sf_context/                  # Context Engine
     sf_memory/                   # governed memory layer

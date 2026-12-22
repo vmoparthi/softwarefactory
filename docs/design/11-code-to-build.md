@@ -155,7 +155,7 @@ Triggered by the merge event for the Work Item's commit SHA.
 | Sign image and attach provenance | cosign, keys in **KMS** (or AWS Signer) |
 | Push | **ECR** (immutable tags: `<sha>`; plus Work Item tag) |
 | Scan | **ECR image scanning** (Amazon Inspector) |
-| Record | `build.artifact`: image digest, SBOM, provenance, scan result → Postgres + S3 |
+| Record | `build.artifact`: image digest, SBOM, provenance, scan result → DynamoDB + S3 |
 
 **Build gate (Layer 1):** build succeeded, image signed, no critical vulnerabilities (policy may allow time‑limited waivers). In the default mode a person approves the Build gate; for low‑risk projects this is a typical candidate for `human_on_exception` once eval data supports it.
 

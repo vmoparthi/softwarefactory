@@ -34,7 +34,7 @@ New pillars compared with the earlier docs: **Evaluation** (10) and **Events & I
 | Selected by | `platform.flavor: agentcore` | `platform.flavor: local` | `platform.flavor: oss` |
 | Mixing | Per‑pillar overrides via `providers.<pillar>` | Same (e.g. `local` with real Bedrock) | Same |
 
-**Why `local` exists (gap B1):** with AgentCore first, every developer and CI run would otherwise need an AWS account. `local` runs the conformance suite offline, gives contributors a way in, and **reuses most `oss` providers** (MCP Gateway, Postgres memory, Cedar/OPA). Building it in P1 therefore also does much of the P3 open source work early.
+**Why `local` exists (gap B1):** with AgentCore first, every developer and CI run would otherwise need an AWS account. `local` runs the conformance suite offline, gives contributors a way in, and **reuses most `oss` providers** (MCP Gateway, memory service, Cedar/OPA). Building it in P1 therefore also does much of the P3 open source work early.
 
 > AgentCore feature availability changes quickly (some features have been in preview). **Before each phase, check the current AgentCore docs** for GA status, regions, quotas and limits, and update this section. The installer's pre‑flight checks ([03 §4](03-aws-deployment-and-distribution.md)) catch problems in customer accounts.
 
@@ -48,16 +48,16 @@ New pillars compared with the earlier docs: **Evaluation** (10) and **Events & I
 | 2 | Isolated Runtime | **AgentCore Runtime** (session‑isolated microVMs); **AgentCore Code Interpreter & Browser**; **CodeBuild** for heavy builds | One **Docker container** per agent run (rootless, no host mounts, restricted network) | Kubernetes pods with **gVisor/Kata**; Firecracker later; BuildKit for image builds |
 | 3 | Models | **Amazon Bedrock** (Claude), cross‑region inference, prompt caching, **Bedrock Guardrails** | **Fake provider** (recorded responses, for tests) or real Bedrock / Anthropic API with the developer's own credentials | Anthropic API, Bedrock or other providers through our gateway; local models optional |
 | 4 | Tools | **AgentCore Gateway** (MCP endpoint, API/Lambda targets, tool search) | Our **MCP Gateway** (same as `oss`) | Our **MCP Gateway** service |
-| 5 | Context | Our **Context Engine** + **Amazon S3 Vectors** as the vector store (embeddings via Bedrock; decided 2026‑12‑19) | Our Context Engine + **pgvector** | Our Context Engine + **pgvector** + code index |
-| 6 | Memory | **AgentCore Memory** + our governance layer | Our Memory service on **Postgres + pgvector** | Same as `local` |
+| 5 | Context | Our **Context Engine** + **Amazon S3 Vectors** as the vector store (embeddings via Bedrock; decided 2026‑12‑19) | Our Context Engine + a small local vector index | Our Context Engine + **pgvector** + code index |
+| 6 | Memory | **AgentCore Memory** + our governance layer | Our Memory service on **DynamoDB Local** + the local vector index | Our Memory service on **Postgres + pgvector** |
 | 7 | Identity | Customer IdP (Okta/Entra) or **Cognito**; **AgentCore Identity** for agents + token vault; **STS / IAM** for cloud | Single dev user; tokens from env/file vault | **Keycloak** (or any OIDC IdP); token vault on **OpenBao / Vault**; OIDC federation |
 | 8 | Policy | **Cedar** (AgentCore Policy at the Gateway where available, else our Cedar engine) + **OPA** | Cedar + OPA (same policies) | Cedar + OPA |
-| 9 | Governance | Our Gate Engine + Feedback Ledger (Postgres); audit in **S3 Object Lock** + **CloudTrail** | Gate Engine + Ledger; audit to local MinIO | Gate Engine + Ledger; audit in WORM object store |
+| 9 | Governance | Our Gate Engine + Feedback Ledger (**DynamoDB**); audit in **S3 Object Lock** + **CloudTrail** | Gate Engine + Ledger; audit to local MinIO | Gate Engine + Ledger; audit in WORM object store |
 | 10 | Evaluation | Eval runner as a **Lambda durable function**; scoring with **AgentCore Evaluations** (offline and online) + our deterministic checks; datasets and results in **S3**; dashboards in **CloudWatch** | Eval service; results on disk; **runs in CI** | Eval service; results in Postgres/object store |
 | 11 | Observability & Cost | **AgentCore Observability** → CloudWatch, OTel; cost tags + CUR + our meter | OTel → console / Jaeger | **OTel Collector** → Grafana / Tempo / Loki / Prometheus (Langfuse optional) |
 | 12 | Events & Integration | **EventBridge**; Marketplace Metering & License Manager | In‑process bus + webhooks | NATS or Kafka (optional); webhooks |
 
-**Database (all flavors):** one PostgreSQL 15+ holds platform records and the Feedback Ledger ([ADR-0003](../adr/0003-single-postgres-database.md)); workflow state lives in the orchestrator ([ADR-0007](../adr/0007-orchestration-lambda-durable-functions.md)). Everything else lives in git, the object store or the Memory provider.
+**Records and Feedback Ledger:** **DynamoDB** in `agentcore`, **DynamoDB Local** in `local`, and PostgreSQL in the later `oss` flavor, all behind the same storage interfaces ([ADR-0009](../adr/0009-dynamodb-records-and-ledger.md)). Workflow state lives in the orchestrator ([ADR-0007](../adr/0007-orchestration-lambda-durable-functions.md)). Everything else lives in Git, the object store or the Memory provider.
 
 Same in every flavor: the Gate Engine, the Context Engine, pipeline definitions, Pack formats, the API, the Console and the CLI. **Everything users and Pack authors see is identical; only the providers underneath change.**
 
@@ -201,7 +201,7 @@ Most project and org memories come from human gate feedback, through the **feedb
 - Time‑limited **waivers** with justification.
 - **Governed changes to the factory itself:** new agent versions, prompts, model routes, tools, procedural memories and policies all go through gates.
 - **Agent registry:** every agent version with owner, eval results, approval status; only approved versions can run in production pipelines.
-- **Feedback Ledger:** every human gate action stored as a structured record (see §3.13). Append‑only in Postgres, copied to the audit store.
+- **Feedback Ledger:** every human gate action stored as a structured record (see §3.13). Append‑only in DynamoDB, copied to the audit store ([ADR-0009](../adr/0009-dynamodb-records-and-ledger.md)).
 - **Immutable audit:** every decision, tool call and approval. AgentCore flavor: S3 Object Lock + CloudTrail; OSS: WORM object store.
 - **Evidence export** mapped to compliance controls (Enterprise).
 
@@ -289,7 +289,7 @@ Availability and limits of AgentCore Evaluations are checked in the spike (Q14).
 | Layer | Holds | Role |
 |---|---|---|
 | Git | PR comments, takeover commits | Human‑readable history |
-| **Feedback Ledger** (Governance, Postgres, append‑only) | The structured record | Source of truth for every later use |
+| **Feedback Ledger** (Governance, DynamoDB, append‑only) | The structured record | Source of truth for every later use |
 | Audit store | Immutable copy | Compliance |
 | Memory (derived) | Lessons pulled from feedback | Reuse by agents |
 | Eval dataset (derived) | Override and reroute cases | Testing future agent versions |
@@ -342,6 +342,20 @@ class RetrievalProvider(Protocol):                                             #
     async def index(self, source: SourceRef) -> None: ...
     async def query(self, q: RetrievalQuery) -> list[RetrievedChunk]: ...
 
+class RecordStore(Protocol):                                                   # DynamoDB; Postgres in oss later
+    async def get_work_item(self, org: OrgId, work_item: WorkItemId) -> WorkItemView: ...
+    async def list_work_items(self, q: WorkItemQuery) -> Page[WorkItem]: ...
+    async def list_inbox(self, org: OrgId, reviewer: ReviewerRef) -> Page[PendingApproval]: ...
+    async def decide_gate(self, approval: Approval, record: FeedbackRecord) -> None: ...  # one transaction; fails if already decided
+
+class LedgerStore(Protocol):                                                   # append-only: no update, no delete
+    async def append(self, record: LedgerRecord) -> None: ...
+    async def query(self, q: LedgerQuery) -> Page[LedgerRecord]: ...
+
+class LockStore(Protocol):
+    async def acquire(self, name: str, owner: str, ttl_seconds: int) -> Lease | None: ...
+    async def release(self, lease: Lease) -> None: ...
+
 class IdentityProvider(Protocol):
     async def issue_run_credential(self, run: AgentRunRef, on_behalf_of: UserRef) -> RunCredential: ...
     async def get_outbound_token(self, run: AgentRunRef, connection: ConnectionRef) -> TokenHandle: ...
@@ -365,7 +379,7 @@ platform:
   region: us-east-1
 providers:                     # optional per-pillar overrides
   memory: agentcore            # or: postgres
-  retrieval: s3-vectors        # default for agentcore; or: pgvector (local/oss), opensearch
+  retrieval: s3-vectors        # default for agentcore; or: local-index (local), pgvector (oss), opensearch
   runtime: agentcore           # or: k8s-gvisor
   models:
     default: bedrock
@@ -393,6 +407,6 @@ Phases are in the single roadmap: [roadmap.md](roadmap.md). In short: `local` + 
 
 ## 7. Open decisions
 1. ~~**AgentCore region**~~ → **Decided:** us-east-1 for the first deployment and the P1 spike; other regions via pre‑flight checks.
-2. ~~**Retrieval store**~~ → **Decided:** Amazon S3 Vectors for the AgentCore flavor (pgvector in `local`/`oss`). Check its query latency, index limits and region availability in the P1 spike.
+2. ~~**Retrieval store**~~ → **Decided:** Amazon S3 Vectors for the AgentCore flavor (a small local index in `local`, pgvector in `oss`). Check its query latency, index limits and region availability in the P1 spike.
 3. ~~**Control plane compute**~~ → **Decided:** Lambda + API Gateway on AWS ([ADR-0008](../adr/0008-control-plane-lambda-api-gateway.md)).
 4. ~~**Anthropic API fallback**~~ → **Decided:** off by default (Bedrock only); the operator can turn it on.

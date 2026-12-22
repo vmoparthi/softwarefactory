@@ -112,8 +112,8 @@ Events don't only create work; they also **feed** work already in progress. Thes
 | Webhook receiver | API endpoint on the factory API (behind ALB + WAF) | Factory API | Factory API |
 | Event bus | **EventBridge** (custom bus per installation) | In‑process bus | NATS/Kafka optional |
 | Schedules | **EventBridge Scheduler** | cron in the worker | Kubernetes CronJob |
-| Correlation, triage, policy | Durable execution per correlation key (an "intake workflow"), lease in Postgres | Same under SAM local | Flavor's orchestrator |
-| Storage | Intake Events in Postgres; raw payloads in S3 | Postgres + local disk | Postgres + object store |
+| Correlation, triage, policy | Durable execution per correlation key (an "intake workflow"), lease in DynamoDB | Same under SAM local | Flavor's orchestrator |
+| Storage | Intake Events in DynamoDB; raw payloads in S3 | DynamoDB Local + local disk | Postgres + object store |
 
 Because the intake workflow is keyed by correlation key (one lease per key), the factory ensures that events with the same key are processed one at a time. This makes de‑duplication reliable.
 

@@ -18,7 +18,7 @@ The design recommended a TypeScript monorepo, but that was never confirmed. The 
 | Agents | **Claude Agent SDK (Python)** |
 | AWS / AgentCore | boto3 and the AgentCore Python SDK, **only inside `agentcore` providers** |
 | MCP tools and gateway | Official **MCP Python SDK** |
-| Database | SQLAlchemy 2 + Alembic, psycopg |
+| Database | boto3 for DynamoDB, with Pydantic models ([ADR-0009](0009-dynamodb-records-and-ledger.md)) |
 | Policy | Cedar via Python bindings (e.g. `cedarpy`); OPA as a sidecar over its REST API |
 | CLI | Typer |
 | Quality | ruff, pyright (strict on core packages), pytest |

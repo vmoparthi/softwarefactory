@@ -7,7 +7,7 @@
 The Software Factory will be a product other companies use, not only an internal tool. Customers want their code, data and cloud credentials to stay under their control. We also want broad adoption and community contributions.
 
 ## Decision
-1. **AWS is the hosting platform for the factory itself** (originally EKS, now Lambda + API Gateway per [ADR-0008](0008-control-plane-lambda-api-gateway.md); Aurora PostgreSQL, S3, Bedrock, Secrets Manager/KMS, EventBridge).
+1. **AWS is the hosting platform for the factory itself** (originally EKS, now Lambda + API Gateway per [ADR-0008](0008-control-plane-lambda-api-gateway.md); originally Aurora PostgreSQL, now DynamoDB per [ADR-0009](0009-dynamodb-records-and-ledger.md); S3, Bedrock, Secrets Manager/KMS, EventBridge).
 2. **Distribution:**
    - **Community Edition:** open source, self‑hosted anywhere (Docker Compose, Helm).
    - **Enterprise Edition:** sold on **AWS Marketplace** as a container/Helm product deployed into the **customer's own AWS account**, with licence entitlement and usage metering through Marketplace.

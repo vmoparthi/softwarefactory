@@ -250,7 +250,7 @@ flowchart LR
 ```
 
 - **Conformance suite** (`sf pack test`): scaffolds a sample service from the template, runs every command in the runtime image, checks that reports appear where `commands.yaml` says, validates rubrics and checks against their schemas, and runs detection against fixture repos.
-- **Pinning:** projects pin an exact pack version; a running pipeline keeps its version (07 §6).
+- **Pinning:** projects pin an exact pack version; a running pipeline keeps its version (07 §7).
 - **Overlays:** a project can override parts of a pack (e.g. coverage threshold, install command) in its own `pack-overlay.yaml`. Onboarding generates one for existing repos. Overlays are versioned with the project and changes are gated.
 - **Feedback ladder:** approved org rules can graduate into pack conventions, rubrics or checks (04 §3.13), released as a new pack version.
 - **Security:** packs are signed; tools a pack asks for are declared and reviewed before install (06, T5).

@@ -40,7 +40,7 @@ Conflicts happen at three levels.
 - **Concurrency limits:** max active Work Items per project and per repo, max agent runs per tenant. A fair scheduler stops one project starving others.
 
 ### 1.3 Deployments
-- **One deploy lock per environment.** It is held by the Deployment record (07 §2.4) and implemented as a lease row in Postgres (conditional insert with expiry), taken and released in durable‑function steps. Other deployments queue in order.
+- **One deploy lock per environment.** It is held by the Deployment record (07 §2.4) and implemented as a lease in the `sf-locks` DynamoDB table (conditional write with expiry), taken and released in durable‑function steps. Other deployments queue in order.
 - **Freeze windows** per environment (e.g. no prod deploys on Friday evenings), set in policy.
 - **Promotion order** dev → staging → prod is enforced; a version can't skip an environment unless policy allows it.
 
@@ -108,7 +108,7 @@ Earned autonomy is now expressed through **gate modes** (`human_approval`, `huma
 | Deploy verification fails | Health checks, smoke tests, SLO canary | **Automatic rollback** | Fix‑forward Work Item created |
 | SCM or tracker outage | Integration health | Queue writes; pause runs that need them | Resume and replay queued writes |
 | Control plane restart | — | Durable executions resume from checkpoints | No action |
-| Postgres failover | Connection errors | Retries with backoff; durable step retries | No action if within RTO |
+| DynamoDB throttling or outage | Throttling or service errors | Retries with backoff; durable step retries | No action if within RTO |
 
 ### 4.3 Runbooks
 Each row above has a runbook (P1: in docs; P3: linked from the Console's Health page and included in support bundles).

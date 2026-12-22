@@ -57,7 +57,7 @@ Sources: AgentCore quotas page, AgentCore pricing page, S3 Vectors limitations p
 - **Model access:** enable the Claude models on Bedrock; record default quotas (Q11).
 - **GitHub:** a throwaway sample repo `sf-spike-sample` (small FastAPI service with tests), plus a GitHub App or fine‑grained token scoped to that repo only.
 - **Local:** Python 3.12, uv, Docker (arm64 builds), AWS CLI, the AgentCore Python SDK / starter toolkit.
-- **No EKS, RDS or Temporal cluster needed:** orchestration in the spike is a small Lambda durable function (or a Python script).
+- **No servers or database cluster needed:** orchestration in the spike is a small Lambda durable function (or a Python script).
 
 ## 5. Experiments and day plan
 
@@ -83,8 +83,8 @@ Sources: AgentCore quotas page, AgentCore pricing page, S3 Vectors limitations p
 | Q1, Q2, Q3, Q5, Q6, Q7 pass | **Go** with AgentCore as the default runtime/gateway/identity providers |
 | Q4 (egress control) fails | **Adjust:** run agent sessions behind our own egress proxy, or use AgentCore Runtime "Instances" in our VPC; re‑assess threat T1/T3 |
 | Q6 fails (Gateway policy not usable) | **Adjust:** keep AgentCore Gateway for routing but enforce Cedar in our own gateway layer |
-| Q8 fails | **Adjust:** use our Postgres memory provider for tenant isolation; AgentCore Memory only for run‑scope memory |
-| Q9 fails | **Adjust:** pgvector on our Postgres for retrieval; S3 Vectors for cold/large indexes |
+| Q8 fails | **Adjust:** use our own memory provider (DynamoDB) for tenant isolation; AgentCore Memory only for run‑scope memory |
+| Q9 fails | **Adjust:** use OpenSearch Serverless for retrieval; S3 Vectors for cold/large indexes |
 | Q2 or Q3 fail badly (< 3/5 tasks, no resume) | **No‑go for Runtime:** use the EKS sandbox runtime (`oss` provider) on AWS from P1; keep other AgentCore services if they passed |
 
 ## 7. Cost estimate

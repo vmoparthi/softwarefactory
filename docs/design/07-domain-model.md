@@ -207,10 +207,22 @@ human_edit: { commit_sha? , diff_ref? }                  # when decision = take_
 context: { agent: name@ver, model, context_manifest_ref, ai_review_verdict, ai_review_score }
 reviewer: { user_id, role }
 created_at: timestamp
-derived: { memory_ids: [uuid], eval_case_ids: [uuid], rule_proposal_ids: [uuid] }   # filled in later
 ```
 
-## 6. Versioning rules
+Records are never edited. What is learned from feedback later is a **separate record** in the same ledger ([ADR-0009](../adr/0009-dynamodb-records-and-ledger.md)):
+```yaml
+type: feedback.link
+schemaVersion: 1
+id: uuid
+feedback_id: uuid
+derived: { kind: enum[memory, eval_case, rule_proposal], id: uuid }
+created_at: timestamp
+```
+
+## 6. Storage
+Entities live in DynamoDB: `sf-core` (records), `sf-ledger` (FeedbackRecord) and `sf-locks` (ComponentLease, deploy and intake locks). Keys, main lookups and consistency rules: [ADR-0009](../adr/0009-dynamodb-records-and-ledger.md).
+
+## 7. Versioning rules
 - Every artifact carries `schemaVersion`; schema changes are additive within a major version.
 - Pipeline templates, agent definitions, packs and policies are versioned; a running PipelineRun keeps the versions it started with (executions start on a published Lambda version/alias).
 - Upgrading a project's pinned pack version is itself a Work Item (type `upgrade`) and goes through gates.
