@@ -20,7 +20,7 @@ gate = automated checks → AI reviewer → human approval
 | **Build** | Code, tests, security scans, independent review | One pull request |
 | **Ship** | Package, set up infrastructure, deploy to staging | The production release |
 
-> **Status: early P1, not ready for real projects.** Define, Design and Build run on a laptop with a **fake AI model** whose answers are prepared. There is no real model, sandbox, GitHub or AWS connection yet, and Ship isn't built. The full design is in [`docs/`](docs/).
+> **Status: early P1, not ready for real projects.** Define, Design and Build run on a laptop with a **fake AI model** whose answers are prepared. There is no real model, GitHub or AWS connection yet, and Ship isn't built. The full design is in [`docs/`](docs/).
 
 ## Try it
 You need Git 2.41+, Python 3.12+ and [uv](https://docs.astral.sh/uv/). No AWS account or API key.
@@ -34,6 +34,8 @@ uv run sf demo
 ```
 
 You approve each stage in the terminal. The demo creates a tiny Python project in a new temporary folder and merges it to that project's `main`. Add `--yes` to approve everything.
+
+The demo runs the project's tests directly on your computer. That is fine here, because the code is prepared. If you have [Docker](https://docs.docker.com/get-started/get-docker/), add `--docker` to run them in a sandbox with no network and no access to your files.
 
 To see what happened in a run, use the folder the demo printed:
 

@@ -1,7 +1,6 @@
 """A Git repo on this machine, and a place to run its checks.
 
-WARNING: the tested code runs WITHOUT a sandbox. It has your user's access to files and the
-network. Only use this with the fake model until Docker sandboxes exist.
+The tested code runs in the given sandbox. This module only reads it.
 
 The test result can't be faked with files or settings in the repo, but code that runs inside the
 tests could still forge the report. That is why `sf_agents` sends every change to `conftest.py`
@@ -10,28 +9,22 @@ or to test settings to a person.
 
 import os
 import re
-import signal
 import subprocess
-import sys
 import tempfile
 import unicodedata
 import warnings
 from collections.abc import Iterable, Mapping
-from contextlib import suppress
 from pathlib import Path
 from typing import NamedTuple
 from xml.etree import ElementTree
 
 from sf_core.artifacts import CodeChange
 from sf_core.gates import CheckResult, Finding
-from sf_core_sdk.interfaces import Conflict
+from sf_core_sdk.interfaces import Conflict, Sandbox, SandboxRun
 
 GIT_TIMEOUT_SECONDS = 60
 MAIN = "refs/heads/main"
 EXECUTABLE, SYMLINK, SUBMODULE = "100755", "120000", "160000"
-
-# The repo comes last on the path, so its files can't replace pytest or the standard library.
-_PYTEST = "import sys, pytest; sys.path.append(sys.argv[1]); sys.exit(pytest.main(sys.argv[2:]))"
 
 _WORK_ITEM_ID = re.compile(r"(?![-.])[A-Za-z0-9._-]+")
 _COMMIT = re.compile(r"[0-9a-f]{40}|[0-9a-f]{64}")
@@ -63,8 +56,9 @@ class LocalGitWorkspace:
     line ending rules and the file system can't change what was approved.
     """
 
-    def __init__(self, repo: Path, test_timeout_seconds: float = 300) -> None:
+    def __init__(self, repo: Path, sandbox: Sandbox, test_timeout_seconds: float = 300) -> None:
         self._repo = repo.resolve()
+        self._sandbox = sandbox
         self._test_timeout = test_timeout_seconds
         self._repo.mkdir(parents=True, exist_ok=True)
         if not (self._repo / ".git").exists():
@@ -97,16 +91,15 @@ class LocalGitWorkspace:
         return change.model_copy(update={"branch": branch, "head_commit": head})
 
     def run_checks(self, change: CodeChange) -> list[CheckResult]:
-        """The tested code runs without a sandbox (see the module docstring)."""
         _, head = _committed(change)
         with tempfile.TemporaryDirectory(prefix="sf-checks-") as name:
-            temp = Path(name).resolve()
-            code = temp / "code"
-            code.mkdir()
+            code = Path(name).resolve()
             self._export(head, code)
-            # Tests run last, because they could change the files.
+            # Tests run last, because without a sandbox they could change the files.
             compiled, secrets = _check_code(code), _check_secrets(code)
-            return [compiled, _check_tests(code, temp, self._test_timeout), secrets]
+            names = [name for name, _ in _files(code)]
+            run = self._sandbox.run_tests(code, self._test_timeout)
+            return [compiled, _check_tests(run, names, self._test_timeout), secrets]
 
     def merge(self, change: CodeChange) -> str:
         branch, head = _committed(change)
@@ -396,16 +389,13 @@ def _check_secrets(root: Path) -> CheckResult:
     return _result("security", findings)
 
 
-def _check_tests(root: Path, temp: Path, timeout: float) -> CheckResult:
+def _check_tests(run: SandboxRun, names: list[str], timeout: float) -> CheckResult:
     """Passes only with a complete report in which every test passed, and at least one ran."""
-    names = [name for name, _ in _files(root)]
-    report = temp / "report.xml"
-    code, output = _run_pytest(root, temp, report, timeout)
-    if code is None:
+    if run.exit_code is None:
         message = f"The tests took longer than {timeout:g} seconds"
         return _result("tests", [Finding(key="tests:timeout", message=message)])
-    cases = _read_report(report, names)
-    if cases is None and code == 0:
+    cases = _read_report(run.report, names)
+    if cases is None and run.exit_code == 0:
         message = "pytest stopped before it wrote its report"
         return _result("tests", [Finding(key="tests:no-report", message=message)])
     if cases == []:
@@ -417,11 +407,11 @@ def _check_tests(root: Path, temp: Path, timeout: float) -> CheckResult:
     for case in cases or []:
         if case.outcome != "passed":
             key = f"tests:{'skipped:' if case.outcome == 'skipped' else ''}{case.test}"
-            message = _hide_temp(case.message, root, temp)
+            message = case.message[:2000]  # the tested code decides how long it is
             problems.setdefault(key, Finding(key=key, message=message, location=case.test))
-    if code and not problems:
-        message = f"pytest failed:\n{_hide_temp(output, root, temp)[-2000:]}"
-        problems["exit"] = Finding(key=f"tests:pytest-exit-{code}", message=message)
+    if run.exit_code and not problems:
+        message = f"pytest failed:\n{run.output[-2000:]}"
+        problems["exit"] = Finding(key=f"tests:pytest-exit-{run.exit_code}", message=message)
     return CheckResult(
         name="tests",
         passed=not problems,
@@ -430,22 +420,18 @@ def _check_tests(root: Path, temp: Path, timeout: float) -> CheckResult:
     )
 
 
-def _hide_temp(text: str, root: Path, temp: Path) -> str:
-    return text.replace(str(root), ".").replace(str(temp), "<temp>")
-
-
 class _Case(NamedTuple):
     test: str
     outcome: str
     message: str
 
 
-def _read_report(report: Path, names: list[str]) -> list[_Case] | None:
+def _read_report(report: str | None, names: list[str]) -> list[_Case] | None:
     """Every test in pytest's JUnit XML report. None if the report is missing or cut off."""
-    if not report.is_file():
+    if report is None:
         return None
     try:
-        xml = ElementTree.parse(report)  # noqa: S314 - only fails or fakes its own check
+        xml = ElementTree.fromstring(report.encode())  # noqa: S314 - only fails or fakes its own check
     except ElementTree.ParseError:
         return None
     # The report has "tests.test_x" where a test id has "tests/test_x.py".
@@ -473,44 +459,3 @@ def _read_case(case: ElementTree.Element, paths: Mapping[str, list[str]]) -> _Ca
                 message = problem.text.strip()[-2000:]
             return _Case(test, outcome, message)
     return _Case(test, "passed", "")
-
-
-def _run_pytest(root: Path, temp: Path, report: Path, timeout: float) -> tuple[int | None, str]:
-    """The exit code (None after a timeout) and the end of the output."""
-    home = temp / "home"
-    home.mkdir()
-    log = temp / "pytest.log"
-    # Our own settings, so the ones in the repo aren't read.
-    settings = temp / "pytest.ini"
-    settings.write_text("[pytest]\n")
-    # -P keeps the current folder off the path, and importlib mode doesn't add test folders to it.
-    command = [sys.executable, "-P", "-B", "-c", _PYTEST, str(root), "-vv", "--color=no"]
-    command += ["-c", str(settings), f"--rootdir={root}", f"--junitxml={report}"]
-    command += ["--import-mode=importlib", "-p", "no:cacheprovider"]
-    with log.open("wb") as output:
-        process = subprocess.Popen(  # noqa: S603 - fixed argument list, no shell
-            command,
-            cwd=root,
-            # Nothing else is passed on, so credentials can't leak into the tested code.
-            env={
-                "PATH": os.environ.get("PATH", os.defpath),
-                "HOME": str(home),
-                "LANG": "C.UTF-8",
-                # Package metadata in the repo could name a plugin.
-                "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
-            },
-            stdin=subprocess.DEVNULL,
-            stdout=output,
-            stderr=subprocess.STDOUT,
-            start_new_session=True,
-        )
-        code: int | None = None
-        try:
-            with suppress(subprocess.TimeoutExpired):
-                code = process.wait(timeout)
-        finally:
-            # Also stops anything the tests left running.
-            with suppress(ProcessLookupError, PermissionError):
-                os.killpg(process.pid, signal.SIGKILL)
-            process.wait()
-    return code, log.read_bytes()[-200_000:].decode("utf-8", "replace")

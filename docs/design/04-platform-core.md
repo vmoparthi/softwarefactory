@@ -88,6 +88,16 @@ Two levels:
 | Network | Runtime in **VPC mode** with egress via allow‑listed endpoints (git host, package mirrors, Bedrock, Gateway) |
 | Credentials | None baked in; per‑run credentials from Identity (§3.7) |
 
+**Built so far (P1, local): the test sandbox.** Generated tests can run in a new Docker container each time (`DockerSandbox`).
+- **Blocked:** network, this computer's files, extra privileges, and writing anywhere except a temporary folder in memory.
+- **Limited:** 1 GB of memory, 2 processors, 256 processes, the test time, and the size of the result.
+- **In and out:** the code is streamed in, so no folder is shared. One result comes out, and it is treated as text from the tested code.
+- **Image:** Python and pytest only, pinned by hash. Only building the image uses the network. Update the pins in `sandbox_image/`.
+- If Docker can't run, that is an error and the step is retried. It never counts as a pass.
+- `NoSandbox` is for prepared code only. `LocalFactory` refuses a real model with it.
+
+**Limits:** a container shares the Linux kernel with its host, so this is weaker than the microVMs of AgentCore. The project's own dependencies aren't installed yet, so tests can only use Python and pytest. Code inside the tests could still forge its own report, so changes to test settings go to a person.
+
 ### 3.3 Models (Model Gateway)
 - **One internal API** for all model calls; agents never call providers directly.
 - **Routing by step and task**, set in policy:
@@ -337,6 +347,10 @@ class RuntimeProvider(Protocol):
     async def start_session(self, spec: AgentRunSpec) -> SessionRef: ...      # image, env, limits, identity
     def invoke(self, session: SessionRef, inp: AgentInput) -> AsyncIterator[AgentEvent]: ...
     async def stop(self, session: SessionRef) -> None: ...
+
+class Sandbox(Protocol):                                                       # built: runs generated tests
+    isolated: bool
+    def run_tests(self, code: Path, timeout_seconds: float) -> SandboxRun: ...
 
 class ModelProvider(Protocol):
     def complete(self, req: ModelRequest, tags: CostTags) -> AsyncIterator[ModelEvent]: ...

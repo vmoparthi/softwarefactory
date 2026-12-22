@@ -15,6 +15,7 @@ from sf_core.enums import ChoiceArea
 from sf_core.gates import AiReview, Choice
 from sf_core_sdk.interfaces import Workspace
 from sf_providers_local.demo import demo_answers
+from sf_providers_local.sandbox import NoSandbox
 from sf_providers_local.workspace import LocalGitWorkspace
 
 
@@ -74,7 +75,7 @@ def test_build_records_one_internal_choice() -> None:
 
 
 def test_demo_code_goes_from_commit_to_main(tmp_path: Path) -> None:
-    workspace: Workspace = LocalGitWorkspace(tmp_path / "repo")
+    workspace: Workspace = LocalGitWorkspace(tmp_path / "repo", NoSandbox())
     change = workspace.commit("w-1", artifact("build.code", CodeChange))
     results = workspace.run_checks(change)
     assert [(r.name, r.passed) for r in results] == [

@@ -5,6 +5,7 @@ They are synchronous because Lambda durable functions run synchronous steps.
 
 from collections.abc import Sequence
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Protocol
 
 from pydantic import Field
@@ -109,6 +110,34 @@ class ModelResponse(Model):
 
 class ModelProvider(Protocol):
     def complete(self, request: ModelRequest) -> ModelResponse: ...
+
+
+class SandboxUnavailable(Exception):
+    """The sandbox couldn't run at all. This says nothing about the code."""
+
+
+class SandboxRun(Model):
+    """What came out of a test run. Treat it as text from the tested code, not as facts."""
+
+    exit_code: int | None  # None after a timeout
+    output: str
+    report: str | None  # pytest's JUnit XML, if it is complete
+
+
+class Sandbox(Protocol):
+    """A place to run code that an agent wrote."""
+
+    @property
+    def isolated(self) -> bool:
+        """False if the code can reach this computer. Then never use it with a real model."""
+        ...
+
+    def run_tests(self, code: Path, timeout_seconds: float) -> SandboxRun:
+        """Run the tests in the folder `code`, without changing it.
+
+        SandboxUnavailable if they couldn't be started. Never a made-up result.
+        """
+        ...
 
 
 class Workspace(Protocol):

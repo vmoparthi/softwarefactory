@@ -13,10 +13,12 @@ from sf_core.artifacts import CodeChange
 from sf_core.enums import HumanAction, Stage, WorkItemType
 from sf_core.gates import Comment, HumanResponse
 from sf_core.work import WorkItem
+from sf_core_sdk.interfaces import SandboxUnavailable
 from sf_gate_engine import load_policy
 from sf_orchestrator import ReviewKind, ReviewRequest
 from sf_providers_local.demo import demo_answers
 from sf_providers_local.model import FakeModel
+from sf_providers_local.sandbox import DockerSandbox, NoSandbox
 from sf_providers_local.traces import read_spans
 
 from sf_cli.local import TRACES, LocalFactory
@@ -38,6 +40,9 @@ def demo(
         Path | None, typer.Option(help="Where to put the project and records. Must be empty.")
     ] = None,
     yes: Annotated[bool, typer.Option("--yes", help="Approve every gate without asking.")] = False,
+    docker: Annotated[
+        bool, typer.Option("--docker", help="Run the project's tests in a Docker sandbox.")
+    ] = False,
 ) -> None:
     """Build a tiny project with a fake AI model. No accounts, no costs."""
     folder = folder or Path(tempfile.mkdtemp(prefix="sf-demo-"))
@@ -45,7 +50,8 @@ def demo(
         typer.echo(f"{folder} is not empty. Choose another folder.", err=True)
         raise typer.Exit(2)
     policy = load_policy(files("sf_cli").joinpath("solo.yaml").read_text())
-    factory = LocalFactory(folder, FakeModel(demo_answers()), policy)
+    sandbox = _docker_sandbox() if docker else NoSandbox()
+    factory = LocalFactory(folder, FakeModel(demo_answers()), policy, sandbox)
     item = WorkItem(
         org_id="local",
         project_id="demo",
@@ -54,7 +60,9 @@ def demo(
         intent="A small Python library that counts the words in a text.",
         requested_by=USER,
     )
-    typer.echo(f"Work Item: {item.title}\nThe AI model is fake: its answers are prepared.\n")
+    typer.echo(f"Work Item: {item.title}\nThe AI model is fake: its answers are prepared.")
+    where = "in a Docker sandbox" if docker else "on this computer, without a sandbox"
+    typer.echo(f"The project's tests run {where}.\n")
 
     def answer(request: ReviewRequest) -> HumanResponse:
         _show(factory, request, brief=yes)
@@ -82,6 +90,17 @@ def trace(
         raise typer.Exit(2) from None
     for line in timeline(spans):
         typer.echo(safe(line))
+
+
+def _docker_sandbox() -> DockerSandbox:
+    typer.echo("Preparing the sandbox. The first time, this downloads Python.")
+    sandbox = DockerSandbox()
+    try:
+        sandbox.prepare()
+    except SandboxUnavailable as error:
+        typer.echo(f"{safe(str(error))}\nInstall or start Docker, then try again.", err=True)
+        raise typer.Exit(1) from None
+    return sandbox
 
 
 def _show(factory: LocalFactory, request: ReviewRequest, brief: bool) -> None:
