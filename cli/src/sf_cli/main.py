@@ -6,6 +6,7 @@ import socket
 import tempfile
 import time
 import unicodedata
+from datetime import datetime
 from importlib.resources import files
 from pathlib import Path
 from threading import Thread
@@ -20,16 +21,19 @@ from sf_core.artifacts import CodeChange
 from sf_core.enums import HumanAction, Stage, WorkItemType
 from sf_core.gates import Comment, HumanResponse
 from sf_core.work import WorkItem
-from sf_core_sdk.interfaces import ModelFailed, SandboxUnavailable
+from sf_core_sdk.interfaces import ModelFailed, ModelProvider, SandboxUnavailable
+from sf_evals import CaseResult, Report, run_cases
 from sf_gate_engine import load_policy
 from sf_orchestrator import ReviewKind, ReviewRequest
 from sf_providers_agentcore.observability import CloudWatchExporter, connect_traces
-from sf_providers_agentcore.settings import load_settings
+from sf_providers_agentcore.settings import ModelSettings, load_settings
 from sf_providers_local.demo import demo_answers
 from sf_providers_local.model import FakeModel
 from sf_providers_local.sandbox import DockerSandbox, NoSandbox
 from sf_providers_local.traces import read_spans
+from sf_providers_local.workspace import LocalGitWorkspace
 
+from sf_cli import evals
 from sf_cli.console import ORG, LocalConsole
 from sf_cli.local import TRACES, LocalFactory
 from sf_cli.timeline import timeline
@@ -96,12 +100,7 @@ def new(
     if not request.strip():
         typer.echo("Say what to build.", err=True)
         raise typer.Exit(2)
-    try:
-        settings = load_settings(models)
-        provider = settings.connect()
-    except (ValueError, ModelFailed) as error:
-        typer.echo(safe_lines(str(error)), err=True)
-        raise typer.Exit(2) from None
+    settings, provider = _connect_models(models)
     traces = _connect_traces(settings.region) if cloudwatch else None
     sandbox = _docker_sandbox()
     policy = load_policy(files("sf_cli").joinpath("solo.yaml").read_text())
@@ -145,12 +144,7 @@ def console(
         info = Info(demo=True, models=["Fake model with prepared answers"])
         create_item, connect = _demo, lambda: FakeModel(demo_answers())
     else:
-        try:
-            settings = load_settings(models)
-            settings.connect()  # a wrong setup fails here, and not in the first run
-        except (ValueError, ModelFailed) as error:
-            typer.echo(safe_lines(str(error)), err=True)
-            raise typer.Exit(2) from None
+        settings, _ = _connect_models(models)  # a wrong setup fails here, not in the first run
         sandbox = _docker_sandbox()
         used = [f"{tier.value}: {choice.id}" for tier, choice in settings.models.items()]
         info = Info(demo=False, models=used)
@@ -221,6 +215,15 @@ def _check_empty(folder: Path) -> None:
         raise typer.Exit(2)
 
 
+def _connect_models(path: Path) -> tuple[ModelSettings, ModelProvider]:
+    try:
+        settings = load_settings(path)
+        return settings, settings.connect()
+    except (ValueError, ModelFailed) as error:
+        typer.echo(safe_lines(str(error)), err=True)
+        raise typer.Exit(2) from None
+
+
 def _connect_traces(region: str | None) -> CloudWatchExporter:
     try:
         return connect_traces(region)
@@ -278,6 +281,74 @@ def trace(
         raise typer.Exit(2) from None
     for line in timeline(spans):
         typer.echo(safe(line))
+
+
+@app.command("eval")
+def evaluate(
+    names: Annotated[
+        list[str] | None,
+        typer.Argument(help="Only cases that start with this, such as: build. Default: all."),
+    ] = None,
+    models: Annotated[
+        Path, typer.Option(help="Which AI models to use. See models.example.yaml.")
+    ] = Path("models.yaml"),
+    repeat: Annotated[int, typer.Option(min=1, help="Run each case this many times.")] = 1,
+    parallel: Annotated[int, typer.Option(min=1, max=16, help="Cases at the same time.")] = 4,
+    save: Annotated[
+        Path | None, typer.Option(help="Where to save the results. Default: in sf-evals.")
+    ] = None,
+    compare: Annotated[
+        Path | None, typer.Option(help="Earlier results. Then only a case that got worse fails.")
+    ] = None,
+) -> None:
+    """Test the agents on prepared cases with real AI models. This uses your AWS account."""
+    save = save or Path("sf-evals") / f"{datetime.now():%Y-%m-%d-%H%M%S}.json"
+    try:
+        cases = evals.choose(names or [])
+        earlier = evals.load_report(compare) if compare else None
+        if save.exists():
+            raise ValueError(f"{save} already exists. Choose another file.")
+    except ValueError as error:
+        typer.echo(safe_lines(str(error)), err=True)
+        raise typer.Exit(2) from None
+    settings, provider = _connect_models(models)
+    sandbox = _docker_sandbox()
+    used = {tier.value: choice.id for tier, choice in settings.models.items()}
+    for tier, model in used.items():
+        typer.echo(f"{tier.title()} model: {model}")
+    typer.echo(f"{len(cases) * repeat} runs, at the cost of your AWS account.")
+    typer.echo(f"They stop after {settings.token_limit} tokens together.\n")
+
+    results: list[CaseResult] = []
+    try:
+        for result in run_cases(
+            cases,
+            lambda _: provider,
+            lambda folder: LocalGitWorkspace(folder, sandbox),
+            SANDBOX_RULE,
+            repeat,
+            parallel,
+        ):
+            results.append(result)
+            for line in evals.describe(result):
+                typer.echo(safe(line))
+    finally:  # what is finished was paid for, so keep it after Ctrl+C too
+        report = Report(models=used, results=results)
+        save.parent.mkdir(parents=True, exist_ok=True)
+        save.write_text(report.model_dump_json(indent=2), encoding="utf-8")
+        typer.echo("")
+        for line in evals.summary(results):
+            typer.echo(line)
+        typer.echo(f"Results  {save}")
+    ok = evals.all_passed(results)
+    if earlier:
+        typer.echo("")
+        lines, worse = evals.differences(earlier, report)
+        ok = not worse and evals.all_tested(results)
+        for line in lines:
+            typer.echo(safe(line))
+    if not ok:
+        raise typer.Exit(1)
 
 
 def _docker_sandbox() -> DockerSandbox:

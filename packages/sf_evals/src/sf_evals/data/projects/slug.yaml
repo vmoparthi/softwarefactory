@@ -1,0 +1,128 @@
+title: Text to slug
+request: >-
+  A small Python library that turns a title into a slug for a web address. "Hello, World!" becomes
+  "hello-world", and accents are removed. People can also set a maximum length. A slug is then cut
+  between words if possible, and never ends with a hyphen.
+artifacts:
+  - type: intake.brief
+    problem: Titles can't be used in web addresses as they are.
+    goals:
+      - Turn a title into a slug
+      - Keep slugs within a maximum length
+    non_goals: [A command line tool, Checking whether a slug is already used]
+    users: [Python developers]
+    project_type: library
+  - type: requirements.prd
+    summary: A Python library with one function that turns a title into a slug.
+    stories:
+      - id: S-1
+        as_a: Python developer
+        i_want: to turn a title into a slug
+        so_that: I can use it in a web address
+        priority: must
+        acceptance_criteria:
+          - id: S-1.AC-1
+            given: the title "Hello, World!"
+            when: I make a slug
+            then: >-
+              I get "hello-world": lower case, with one hyphen for each run of characters that are
+              not a-z or 0-9, and no hyphen at the start or end
+          - id: S-1.AC-2
+            given: the title "Crème Brûlée"
+            when: I make a slug
+            then: I get "creme-brulee", because accents are removed
+          - id: S-1.AC-3
+            given: a title without letters or digits
+            when: I make a slug
+            then: I get an empty text
+      - id: S-2
+        as_a: Python developer
+        i_want: to set a maximum length
+        so_that: web addresses stay short
+        priority: must
+        acceptance_criteria:
+          - id: S-2.AC-1
+            given: the title "Hello big world" and a maximum length of 10
+            when: I make a slug
+            then: I get "hello-big", because it is cut between words
+          - id: S-2.AC-2
+            given: a first word that is longer than the maximum length
+            when: I make a slug
+            then: I get the start of that word, exactly as long as the maximum
+    non_functional:
+      - category: security
+        requirement: No third-party packages at run time
+        measure: The library imports only the standard library
+    out_of_scope: [Command line tool]
+    assumptions: [Titles are in a language with Latin letters]
+  - type: design.architecture
+    context: >-
+      One Python package, slug, with one pure function:
+      slugify(text: str, max_length: int | None = None) -> str. It stores nothing.
+    components:
+      - id: c-1
+        name: slugify
+        responsibility: Turn text into a slug, and cut it between words
+        technology: Python standard library
+    story_coverage:
+      - { story: S-1, components: [c-1] }
+      - { story: S-2, components: [c-1] }
+    risks:
+      - risk: Different titles can get the same slug
+        mitigation: The documentation says that slugs are not unique
+    monthly_cost_usd: 0
+  - type: plan.tasks
+    tasks:
+      - id: t-1
+        title: Make slugs
+        stories: [S-1]
+        touches: ["slug/*.py", "tests/*.py"]
+      - id: t-2
+        title: Add the maximum length
+        stories: [S-2]
+        depends_on: [t-1]
+        touches: ["slug/*.py", "tests/*.py"]
+  - type: code.change
+    summary: Add the slug library with tests
+    tasks: [t-1, t-2]
+    stories: [S-1, S-2]
+    files:
+      - path: slug/__init__.py
+        content: |
+          """Turn a title into a slug for a web address."""
+
+          import re
+          import unicodedata
+
+
+          def slugify(text: str, max_length: int | None = None) -> str:
+              """Lower case words joined by hyphens, cut between words if they are too long."""
+              letters = (c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c))
+              slug = "-".join(re.findall(r"[a-z0-9]+", "".join(letters).lower()))
+              if max_length is None or len(slug) <= max_length:
+                  return slug
+              whole_words = slug[: max_length + 1].rpartition("-")[0]
+              return whole_words or slug[:max_length]
+      - path: tests/test_slug.py
+        content: |
+          from slug import slugify
+
+
+          def test_S_1_AC_1_joins_words_with_hyphens():
+              assert slugify("Hello, World!") == "hello-world"
+
+
+          def test_S_1_AC_2_removes_accents():
+              assert slugify("Crème Brûlée") == "creme-brulee"
+
+
+          def test_S_1_AC_3_nothing_to_use():
+              assert slugify("!?") == ""
+
+
+          def test_S_2_AC_1_cuts_between_words():
+              assert slugify("Hello big world", 10) == "hello-big"
+
+
+          def test_S_2_AC_2_cuts_a_long_first_word():
+              assert slugify("Extraordinary", 5) == "extra"

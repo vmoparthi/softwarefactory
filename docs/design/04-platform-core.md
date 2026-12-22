@@ -232,7 +232,7 @@ Most project and org memories come from human gate feedback, through the **feedb
 
 (Testing the *product being built* is neither: that is the Test step in Build.)
 
-**Starts in P1, small:** about 20 test cases that cover Define, Design and Build, run before any agent, prompt or model change ships. CI uses prepared answers. A person starts the evals with real models, because they cost money ([ADR-0012](../adr/0012-traces-and-evals-on-agentcore.md)). Canary and online evals come later ([roadmap](roadmap.md)).
+**Starts in P1, small:** about 20 test cases that cover Define, Design and Build, run before any agent, prompt or model change ships. CI uses prepared answers. A person starts the evals with real models, because they cost money ([ADR-0012](../adr/0012-traces-and-evals-on-agentcore.md)). Canary and online evals come later ([roadmap](roadmap.md)). Built so far: 24 cases in `packages/sf_evals`, judged by exact rules, and `sf eval` to run them on a laptop ([guide](../guides/evals.md)).
 
 **Flow**
 ```

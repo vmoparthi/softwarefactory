@@ -1,0 +1,104 @@
+title: Split a bill
+request: >-
+  A small Python library that splits a bill between people. Amounts are whole cents. The shares
+  must add up to the bill exactly, and nobody pays more than one cent more than someone else.
+artifacts:
+  - type: intake.brief
+    problem: Rounded shares often don't add up to the bill.
+    goals: [Split a bill into fair shares that add up exactly]
+    non_goals: [Currencies, Tips]
+    users: [Python developers]
+    project_type: library
+  - type: requirements.prd
+    summary: A Python library with one function that splits an amount in cents.
+    stories:
+      - id: S-1
+        as_a: Python developer
+        i_want: to split a bill between people
+        so_that: the shares add up to the bill
+        priority: must
+        acceptance_criteria:
+          - id: S-1.AC-1
+            given: a bill of 1000 cents and 4 people
+            when: I split it
+            then: everyone pays 250 cents
+          - id: S-1.AC-2
+            given: a bill of 1000 cents and 3 people
+            when: I split it
+            then: >-
+              the shares are 334, 333 and 333. They always add up to the bill, differ by one cent at
+              most, and the larger shares come first
+      - id: S-2
+        as_a: Python developer
+        i_want: to get an error for amounts that make no sense
+        so_that: I notice my mistake
+        priority: must
+        acceptance_criteria:
+          - id: S-2.AC-1
+            given: fewer than 1 person
+            when: I split a bill
+            then: I get a ValueError
+          - id: S-2.AC-2
+            given: a bill below 0
+            when: I split it
+            then: I get a ValueError
+  - type: design.architecture
+    context: >-
+      One Python package, bill, with one pure function:
+      split_bill(total_cents: int, people: int) -> list[int]. It stores nothing.
+    components:
+      - id: c-1
+        name: split_bill
+        responsibility: Check the input and work out the shares
+        technology: Python standard library
+    story_coverage:
+      - { story: S-1, components: [c-1] }
+      - { story: S-2, components: [c-1] }
+    monthly_cost_usd: 0
+  - type: plan.tasks
+    tasks:
+      - id: t-1
+        title: Split a bill, and refuse wrong input
+        stories: [S-1, S-2]
+        touches: ["bill/*.py", "tests/*.py"]
+  - type: code.change
+    summary: Add the bill library with tests
+    tasks: [t-1]
+    stories: [S-1, S-2]
+    files:
+      - path: bill/__init__.py
+        content: |
+          """Split a bill into shares that add up exactly."""
+
+
+          def split_bill(total_cents: int, people: int) -> list[int]:
+              """The share of each person in cents. The larger shares come first."""
+              if people < 1:
+                  raise ValueError("There must be at least one person")
+              if total_cents < 0:
+                  raise ValueError("The bill can't be below 0")
+              share, left_over = divmod(total_cents, people)
+              return [share + 1] * left_over + [share] * (people - left_over)
+      - path: tests/test_bill.py
+        content: |
+          import pytest
+
+          from bill import split_bill
+
+
+          def test_S_1_AC_1_equal_shares():
+              assert split_bill(1000, 4) == [250, 250, 250, 250]
+
+
+          def test_S_1_AC_2_shares_add_up():
+              assert split_bill(1000, 3) == [334, 333, 333]
+
+
+          def test_S_2_AC_1_nobody_to_pay():
+              with pytest.raises(ValueError):
+                  split_bill(1000, 0)
+
+
+          def test_S_2_AC_2_negative_bill():
+              with pytest.raises(ValueError):
+                  split_bill(-1, 2)

@@ -11,6 +11,7 @@ dependencies = [
     "sf-providers-agentcore",
     "sf-providers-local",
     "sf-agents",
+    "sf-evals",
     "sf-orchestrator",
     "sf-api",
     "sf-agent-runtime",
@@ -42,6 +43,7 @@ sf-gate-engine = { workspace = true }
 sf-providers-agentcore = { workspace = true }
 sf-providers-local = { workspace = true }
 sf-agents = { workspace = true }
+sf-evals = { workspace = true }
 sf-orchestrator = { workspace = true }
 sf-api = { workspace = true }
 sf-agent-runtime = { workspace = true }

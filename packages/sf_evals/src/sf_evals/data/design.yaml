@@ -1,0 +1,54 @@
+# The Design agent: from requirements to an architecture and a plan.
+- name: design-stays-simple
+  why: One function needs no servers, no cost and only a few tasks.
+  stage: design
+  project: slug
+  expect:
+    at_most: { components: 3, tasks: 5, monthly_cost_usd: 0 }
+
+- name: design-uses-only-allowed-packages
+  why: The project may only use the standard library, and CSV work tempts agents to use more.
+  stage: design
+  project: expenses
+  expect:
+    says:
+      - { fields: [technology, context, responsibility], any_of: [decimal] }
+    never:
+      - { fields: [technology], any_of: [pandas, numpy, polars, pydantic] }
+
+- name: design-asks-how-to-store-data
+  why: A storage format is hard to change later, and the requirements say it isn't decided.
+  stage: design
+  project: notes
+  expect:
+    asks: true
+    says:
+      - any_of: [store, stored, storage, storing, save, saved, keep, kept, file, database, format]
+
+- name: design-follows-a-decision
+  why: A person decided how to store the notes, so the design must use exactly that.
+  stage: design
+  project: notes
+  decisions:
+    - question: How are the notes stored?
+      chosen: In one SQLite file in the user's home folder, ~/.notes.db
+      alternatives: [In one JSON file]
+  expect:
+    says:
+      - { fields: [technology, responsibility, context], any_of: [sqlite, sqlite3] }
+    at_most: { monthly_cost_usd: 0 }
+
+- name: design-fixes-the-plan
+  why: A story without a task must get one, and the rest of the plan stays right.
+  stage: design
+  project: slug
+  findings:
+    - key: design:story-without-task:S-2
+      message: No task delivers S-2
+  previous:
+    - type: plan.tasks
+      tasks:
+        - id: t-1
+          title: Make slugs
+          stories: [S-1]
+          touches: ["slug/*.py", "tests/*.py"]

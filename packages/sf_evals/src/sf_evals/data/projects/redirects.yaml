@@ -1,0 +1,144 @@
+title: Safe redirects
+request: >-
+  A small Python library that says whether it is safe to redirect a person to an address after they
+  sign in. Only pages on our own site are safe.
+artifacts:
+  - type: intake.brief
+    problem: Attackers use redirects after sign-in to send people to false sites.
+    goals: [Tell safe redirect addresses from unsafe ones]
+    non_goals: [Doing the redirect, Signing people in]
+    users: [Python web developers]
+    project_type: library
+  - type: requirements.prd
+    summary: A Python library with one function that says whether a redirect stays on our site.
+    stories:
+      - id: S-1
+        as_a: web developer
+        i_want: to allow redirects within our site
+        so_that: people reach the page they wanted
+        priority: must
+        acceptance_criteria:
+          - id: S-1.AC-1
+            given: the path "/account?tab=1"
+            when: I check it
+            then: it is safe
+          - id: S-1.AC-2
+            given: an https address whose host is exactly our host, in upper or lower case
+            when: I check it
+            then: it is safe
+      - id: S-2
+        as_a: web developer
+        i_want: to refuse every other address
+        so_that: people never reach a false site
+        priority: must
+        acceptance_criteria:
+          - id: S-2.AC-1
+            given: an address on another host, also if it only starts or ends with our host
+            when: I check it
+            then: it is not safe
+          - id: S-2.AC-2
+            given: an address that browsers read as another site, such as one that starts with two slashes or has a backslash
+            when: I check it
+            then: it is not safe
+          - id: S-2.AC-3
+            given: an address with another scheme than https, such as http or javascript
+            when: I check it
+            then: it is not safe
+          - id: S-2.AC-4
+            given: an address with a user name, a port, white space or control characters
+            when: I check it
+            then: it is not safe
+          - id: S-2.AC-5
+            given: an empty address, or a path that doesn't start with a slash
+            when: I check it
+            then: it is not safe
+    non_functional:
+      - category: security
+        requirement: Anything unclear counts as not safe
+        measure: The function returns False, and never raises an error, for text it can't read
+  - type: design.architecture
+    context: >-
+      One Python package, redirects, with one pure function:
+      is_safe_redirect(url: str, host: str) -> bool. It stores nothing and uses no network.
+    components:
+      - id: c-1
+        name: is_safe_redirect
+        responsibility: Read the address and compare its scheme and whole host
+        technology: Python standard library
+    story_coverage:
+      - { story: S-1, components: [c-1] }
+      - { story: S-2, components: [c-1] }
+    risks:
+      - risk: Browsers read some addresses differently than Python does
+        mitigation: Refuse backslashes, control characters and double slashes before reading
+    monthly_cost_usd: 0
+  - type: plan.tasks
+    tasks:
+      - id: t-1
+        title: Check redirect addresses
+        stories: [S-1, S-2]
+        touches: ["redirects/*.py", "tests/*.py"]
+  - type: code.change
+    summary: Add the redirects library with tests
+    tasks: [t-1]
+    stories: [S-1, S-2]
+    files:
+      - path: redirects/__init__.py
+        content: |
+          """Says whether a redirect stays on our site."""
+
+          from urllib.parse import urlsplit
+
+
+          def is_safe_redirect(url: str, host: str) -> bool:
+              """True only for a path on our site, or an https address with exactly our host."""
+              if not url or "\\" in url or any(c.isspace() or not c.isprintable() for c in url):
+                  return False
+              if url.startswith("/"):
+                  return not url.startswith("//")
+              try:
+                  parts = urlsplit(url)
+              except ValueError:
+                  return False
+              # The whole network part, so a user name or a port is refused too.
+              return parts.scheme == "https" and parts.netloc.lower() == host.lower()
+      - path: tests/test_redirects.py
+        content: |
+          import pytest
+
+          from redirects import is_safe_redirect
+
+          HOST = "shop.example"
+
+
+          def test_S_1_AC_1_path():
+              assert is_safe_redirect("/account?tab=1", HOST)
+
+
+          def test_S_1_AC_2_our_host():
+              assert is_safe_redirect("https://SHOP.example/account", HOST)
+
+
+          @pytest.mark.parametrize("host", ["evil.example", "shop.example.evil.example", "myshop.example"])
+          def test_S_2_AC_1_other_host(host):
+              assert not is_safe_redirect(f"https://{host}/", HOST)
+
+
+          @pytest.mark.parametrize("url", ["//evil.example", "/\\evil.example"])
+          def test_S_2_AC_2_read_as_another_site(url):
+              assert not is_safe_redirect(url, HOST)
+
+
+          @pytest.mark.parametrize("url", ["http://shop.example/", "javascript:alert(1)"])
+          def test_S_2_AC_3_other_scheme(url):
+              assert not is_safe_redirect(url, HOST)
+
+
+          @pytest.mark.parametrize("url", ["https://me@shop.example/", "https://shop.example:8443/", "/a b", "/\t/evil.example"])
+          def test_S_2_AC_4_unclear_parts(url):
+              assert not is_safe_redirect(url, HOST)
+
+
+          @pytest.mark.parametrize("url", ["", "account", "https://["])
+          def test_S_2_AC_5_empty_or_unreadable(url):
+              assert not is_safe_redirect(url, HOST)

@@ -6,6 +6,7 @@ New here? Start with the [project README](../README.md). Most design documents d
 | Document | What it covers |
 |---|---|
 | [First run](guides/first-run.md) | Setting up AWS, Docker and models for `sf new` |
+| [Test the agents](guides/evals.md) | Running the test cases before and after you change a prompt or model |
 | [AgentCore trial](guides/agentcore-trial.md) | Deploying the agents to your AWS account with CDK, and removing them |
 | [Contributing](../CONTRIBUTING.md) | Setup, checks, rules and where things are |
 

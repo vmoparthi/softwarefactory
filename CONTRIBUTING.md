@@ -48,6 +48,7 @@ After a change to the API, run `npm run api` there. It updates the types that th
 - **Work on a branch** and open a pull request to `main`.
 - **Tests come with the change.** They must not call real models or AWS.
 - **No AWS SDK outside `packages/sf_providers_agentcore`.** Everything else uses the interfaces in `sf_core_sdk` ([ADR-0002](docs/adr/0002-agentcore-first-provider-flavors.md)).
+- **A changed prompt needs an eval run** with real models, before and after ([guide](docs/guides/evals.md)). If you can't run it, say so in the pull request.
 - **Don't name a model in code or prompts.** Ask for a tier ([ADR-0011](docs/adr/0011-any-model-through-bedrock.md)).
 - **Big decisions get an ADR** in [`docs/adr`](docs/adr/).
 - **No secrets or personal information** in code, tests, documents or issues.
@@ -59,6 +60,7 @@ After a change to the API, run `npm run api` there. It updates the types that th
 | `packages/sf_core_sdk` | Provider interfaces, and the tests every provider must pass |
 | `packages/sf_gate_engine` | Decides what happens at a gate |
 | `packages/sf_agents` | Stage agents and their prompts |
+| `packages/sf_evals` | Test cases for the agents, and the rules that judge them |
 | `packages/sf_providers_local` | Fake model, Docker sandbox, SQLite records, Git workspace |
 | `packages/sf_providers_agentcore` | AWS services: Bedrock models, agents in AgentCore Runtime, and traces in CloudWatch |
 | `services/orchestrator` | The pipeline |

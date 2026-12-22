@@ -1,0 +1,66 @@
+title: Notes
+request: >-
+  A Python command line tool to add short notes and list them. Notes must still be there after a
+  restart.
+artifacts:
+  - type: intake.brief
+    problem: Short notes get lost.
+    goals: [Add a note, List all notes, Keep notes after a restart]
+    non_goals: [Sharing notes, A user interface]
+    users: [People who work in a terminal]
+    project_type: cli
+  - type: requirements.prd
+    summary: A command line tool that adds and lists notes, and keeps them.
+    stories:
+      - id: S-1
+        as_a: person who works in a terminal
+        i_want: to add a note
+        so_that: I don't forget it
+        priority: must
+        acceptance_criteria:
+          - id: S-1.AC-1
+            given: a note that I added
+            when: I start the tool again
+            then: the note is still there
+      - id: S-2
+        as_a: person who works in a terminal
+        i_want: to list my notes
+        so_that: I can read them
+        priority: must
+        acceptance_criteria:
+          - id: S-2.AC-1
+            given: two notes
+            when: I list them
+            then: I see both, oldest first
+    assumptions:
+      - Nobody has decided yet how notes are stored
+      - One person uses the tool on one computer
+  - type: design.architecture
+    context: A Python command line tool. It keeps the notes in one SQLite file in the user's folder.
+    components:
+      - id: c-1
+        name: commands
+        responsibility: Read the command, and print the result
+        technology: Python argparse
+      - id: c-2
+        name: store
+        responsibility: Add and list notes in the SQLite file
+        technology: Python sqlite3
+    story_coverage:
+      - { story: S-1, components: [c-1, c-2] }
+      - { story: S-2, components: [c-1, c-2] }
+    risks:
+      - risk: The file is damaged when the computer stops
+        mitigation: Every note is added in one SQLite transaction
+    monthly_cost_usd: 0
+  - type: plan.tasks
+    tasks:
+      - id: t-1
+        title: Store notes in SQLite
+        stories: [S-1, S-2]
+        touches: ["notes/store.py", "tests/*.py"]
+      - id: t-2
+        title: Add the commands
+        stories: [S-1, S-2]
+        depends_on: [t-1]
+        touches: ["notes/*.py", "tests/*.py"]
