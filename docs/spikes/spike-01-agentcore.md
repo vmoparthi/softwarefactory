@@ -63,7 +63,7 @@ Sources: AgentCore quotas page, AgentCore pricing page. Numbers can change; the 
 | Day | Experiment | Answers |
 |---|---|---|
 | **1** | **E1 Hello agent:** build the runtime image (factory base + `stack-python-fastapi` tools), deploy to AgentCore Runtime (arm64), invoke a trivial task. Record image size, cold start, warm start | Q1 |
-| 1 | **E2 Bedrock quotas:** record model access and TPM/RPM quotas; file increases if needed | Q11 |
+| 1 | **E2 Bedrock quotas:** record model access and TPM/RPM quotas; file increases if needed. Also request more concurrent CodeBuild builds (the default is 1) | Q11 |
 | **2** | **E3 Coding task:** 5 tasks on the sample repo (add endpoint, fix failing test, add validation, refactor module, add migration). Agent clones, edits, runs `uv sync`, `ruff`, `pyright`, `pytest`, commits, opens PR. Record success, duration, tokens, cost | Q2, Q10 |
 | 2 | **E4 Isolation:** run two sessions back to back; look for leftover files, env vars, credentials | Q5 |
 | **3** | **E5 Egress control:** try VPC mode / network configuration; attempt allowed and disallowed hosts. If not possible, document the gap and the fallback | Q4 |

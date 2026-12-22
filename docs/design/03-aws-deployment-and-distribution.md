@@ -73,6 +73,8 @@ Editable source: [aws-architecture.drawio](../diagrams/aws-architecture.drawio) 
 | Infra as code for the factory itself | **CloudFormation** quick‑start and **Terraform** module (both open source) | |
 
 ### Sizing profiles (initial targets, to validate)
+These are tested by the load test in [13 §5](13-scaling.md).
+
 | Profile | For | Shape |
 |---|---|---|
 | **Starter** | One team, evaluation | On‑demand DynamoDB, no VPC for the control plane, 5 concurrent agent runs |
@@ -91,6 +93,8 @@ A fresh install must not fail or throttle on day one because of account limits. 
 | **Bedrock quotas** | Tokens‑per‑minute and requests‑per‑minute meet the sizing profile | Show the gap; generate the Service Quotas increase requests; install in reduced‑concurrency mode until approved |
 | **Cross‑region inference vs data residency** | If the org requires data to stay in‑region, cross‑region inference profiles are disabled | Use in‑region model IDs only; warn about lower throughput |
 | **AgentCore quotas** | Concurrent Runtime sessions and other limits meet the sizing profile | Same as Bedrock quotas |
+| **CodeBuild quota** | Concurrent builds meet the sizing profile. The default is **1** per environment size | Generate the quota increase request; install with a smaller `builds` pool until approved ([13](13-scaling.md)) |
+| **Lambda quota** | Concurrent executions meet the sizing profile (new accounts start lower) | Generate the quota increase request |
 | **Runtime image limits** | Stack Pack runtime images fit AgentCore image size limits | Slim the image or route heavy steps to CodeBuild |
 | **Networking** | VPC endpoints (or NAT egress) reach Bedrock, AgentCore, ECR, S3, git host | Generate the missing endpoint resources |
 | **IAM** | The installer role can create the listed resources; no SCP blocks them | Print the exact denied actions |

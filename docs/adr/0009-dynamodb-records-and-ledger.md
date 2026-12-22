@@ -26,13 +26,13 @@ PostgreSQL was chosen mainly because Temporal needed it, and to share one databa
    |---|---|
    | `sf-core` | Orgs, projects, Work Items, runs, gates, approvals, decisions, deployments, intake events, agent registry |
    | `sf-ledger` | Feedback Records, append-only |
-   | `sf-locks` | Deploy locks, intake leases |
+   | `sf-locks` | Deploy locks, intake leases, work queue and slots |
 3. **Moving only the ledger was rejected.** It would leave PostgreSQL running, and one approval would have to update two databases.
 4. **Storage sits behind provider interfaces** (`RecordStore`, `LedgerStore`, `LockStore`), like every other pillar. `local` uses **DynamoDB Local** in Docker. A later non-AWS flavor could add a PostgreSQL implementation that passes the same conformance tests.
 5. **Large content stays out:** artifacts, logs and long comments live in Git or S3, and records keep a reference. A DynamoDB item can hold at most 400 KB.
 
 ## Main lookups (the tables are designed around these)
-Every key starts with the org id, so one org's data never mixes with another's.
+Every key starts with the org id, so one org's data never mixes with another's. The one exception is the work queue (10 and 11). It holds only ids, numbers and times, and only the scheduler can read across orgs ([13 §2.6](../design/13-scaling.md)).
 
 | # | Lookup | Served by |
 |---|---|---|
@@ -45,6 +45,8 @@ Every key starts with the org id, so one org's data never mixes with another's.
 | 7 | Feedback for an agent version | `sf-ledger` index: agent version |
 | 8 | Feedback for a Work Item | `sf-ledger` index: Work Item |
 | 9 | Who holds a lock, and until when | `sf-locks` |
+| 10 | Waiting slot requests for a pool, by project and age | `sf-locks`, pool key |
+| 11 | Slots in use, and which have expired | `sf-locks` index: running slots |
 
 Reports and one-off questions use the S3 export with Athena, not table scans. **A new lookup in the product needs a review of this table.**
 

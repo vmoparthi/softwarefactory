@@ -40,7 +40,7 @@ Conflicts happen at three levels.
 - Every Work Item PR goes through a **merge queue** (GitHub merge queue, or ours for other SCMs). Checks run against the *latest* main before merge.
 - **Stale base:** if main moved, the factory rebases automatically and re‑runs Layer 1. A rebase that changes behaviour (non‑trivial conflicts) re‑opens the Build gate.
 - **No component locks.** The merge queue finds real conflicts, and the second Work Item is rebased and re‑checked.
-- **Concurrency limits:** max active Work Items per project and per repo, max agent runs per tenant. A fair scheduler stops one project starving others.
+- **Concurrency limits:** max active Work Items per project and per repo, max agent runs per tenant. The work queue stops one project starving others ([13 §2](13-scaling.md)).
 
 ### 1.3 Deployments
 - **One deploy lock per environment.** It is held by the Deployment record (07 §2.4) and implemented as a lease in the `sf-locks` DynamoDB table (conditional write with expiry), taken and released in durable‑function steps. Other deployments queue in order.
@@ -102,7 +102,7 @@ Earned autonomy is now expressed through **gate modes** (`human_approval`, `huma
 
 | Failure | Detection | Automatic response | Then |
 |---|---|---|---|
-| Model throttling (429) | Model Gateway | Retry with backoff and jitter; switch to fallback route if allowed | If sustained: pause runs on that route, alert admins (likely quota; see 03 pre‑flight) |
+| Model throttling (429) | Model Gateway | Retry with backoff and jitter; switch to fallback route if allowed | If sustained: start fewer new runs on that route ([13 §2.4](13-scaling.md)), alert admins (likely quota; see 03 pre‑flight) |
 | Model provider outage | Gateway error rate | Pause affected AgentRuns (`Paused` flag) | Resume automatically when healthy |
 | Budget exhausted | Gateway / Runtime launcher | Hard stop; StageRun `Paused` | Notify the budget owner; a budget increase is an approval |
 | Agent stuck or looping | Stall detector: no progress for N min, repeated identical tool calls, token burn without output | Kill session; retry once with a "you appear stuck" hint and the last checkpoint | Then `Failed(stalled)` → escalate |
@@ -113,6 +113,7 @@ Earned autonomy is now expressed through **gate modes** (`human_approval`, `huma
 | Partial IaC apply | Infra tool exit state | Stop; refresh state; produce a new plan showing the actual vs intended difference | Human review of the new plan (never auto‑apply after partial failure) |
 | Deploy verification fails | Health checks, smoke tests, SLO canary | **Automatic rollback** | Fix‑forward Work Item created |
 | SCM or tracker outage | Integration health | Queue writes; pause runs that need them | Resume and replay queued writes |
+| GitHub rate limit reached | Rate-limit headers, 403 or 429 | Obey `retry-after`; approvals and merges first; other writes wait in line | Catch up when the limit resets ([13 §3](13-scaling.md)) |
 | Control plane restart | — | Durable executions resume from checkpoints | No action |
 | DynamoDB throttling or outage | Throttling or service errors | Retries with backoff; durable step retries | No action if within RTO |
 

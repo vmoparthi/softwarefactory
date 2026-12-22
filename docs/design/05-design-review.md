@@ -92,3 +92,6 @@ Designed in [08-p1-gaps-design.md](08-p1-gaps-design.md): concurrency and confli
 | B26 | The Feedback Ledger had a field to be filled in later, so it wasn't truly append‑only; and PostgreSQL was the last always‑on server | ✅ Fixed in [ADR-0009](../adr/0009-dynamodb-records-and-ledger.md) and [07 §5](07-domain-model.md) |
 | B27 | Twelve stages meant about eight approvals and many handoffs; the platform had parts the first release doesn't need | ✅ Simplified to four stages, with smaller changes, in [ADR-0010](../adr/0010-four-stages-and-simpler-platform.md) |
 | B28 | A person's answer to an escalation didn't go back to the agent; work could go in circles until the attempt limit; agents had no rule for when to ask | ✅ Designed in [01 §4](01-architecture.md) and [07 §2.2](07-domain-model.md). Ideas from [Kiro's software factory article](https://kiro.dev/blog/software-factory-human-attention/) |
+| B29 | A "fair scheduler" was mentioned but never designed | ✅ Work queue in [13 §2](13-scaling.md) |
+| B30 | GitHub rate limits were not covered, and the CodeBuild default of 1 build at a time was not checked | ✅ [13 §3](13-scaling.md) and pre‑flight checks in [03](03-aws-deployment-and-distribution.md) |
+| B31 | The 25 and 100+ agent targets had no test | ✅ Load test in [13 §5](13-scaling.md), one per phase |

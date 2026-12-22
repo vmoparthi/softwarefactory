@@ -18,7 +18,7 @@
 ## P0: Design (now)
 - Architecture, capabilities, AWS deployment, Platform Core ([01](01-architecture.md)–[04](04-platform-core.md))
 - Design review and gap register ([05](05-design-review.md)), threat model ([06](06-security-threat-model.md)), domain model ([07](07-domain-model.md)), P1 gap designs ([08](08-p1-gaps-design.md)), Stack Packs ([09](09-stack-packs.md)), intake and triggers ([10](10-intake-and-triggers.md)), code to build ([11](11-code-to-build.md))
-- Solo users, database changes, app secrets ([12](12-solo-migrations-secrets.md))
+- Solo users, database changes, app secrets ([12](12-solo-migrations-secrets.md)); scaling ([13](13-scaling.md))
 - ADR-0001 … ADR-0010
 
 ## P1: Walking skeleton (Python)
@@ -30,6 +30,7 @@
 - Feedback Ledger + rework and reroute loops
 - **Evals from the start:** about 20 test cases for the three stages, run in CI before any agent, prompt or model change
 - DynamoDB tables for records, Feedback Ledger and locks
+- **Work queue** (basic) and one shared GitHub client; **load test with 5 agents** ([13](13-scaling.md))
 - `solo` policy profile, so one person can use the factory ([12 §1](12-solo-migrations-secrets.md))
 
 **Delivery**
@@ -57,6 +58,7 @@
 - AWS Cloud Pack (ECS or Lambda); dev and staging; deploy and rollback; IaC plan gates; cross‑account STS; deploy locks
 - Database migrations and per‑environment secrets for built apps ([12](12-solo-migrations-secrets.md))
 - Concurrency handling: merge queue; parallel coders for large work only
+- Fair work queue with priorities and a review limit; **load test with 25 agents** ([13](13-scaling.md))
 - Intake: correlation and de‑duplication, Triage agent, trigger rules with limits and confirmation; schedules, CVE feed, Jira
 
 **Platform Core**
@@ -94,7 +96,7 @@
 - HA reference deployment, backup/DR runbooks, upgrade path (N‑1 → N), support bundle export
 - Blueprints
 
-**Before 1.0:** external pen test and red‑team exercise (06 §6).
+**Before 1.0:** **load test with 100 agents** ([13 §5](13-scaling.md)), external pen test and red‑team exercise (06 §6).
 
 ## P4: Portability, scale, ecosystem, commercial
 - Commercial offering (decide after traction): Marketplace listing with support/SLA, managed SaaS, support contracts, certified packs

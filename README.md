@@ -54,6 +54,7 @@ Editable source: [gate-loop.drawio](docs/diagrams/gate-loop.drawio)
 | [Intake and triggers](docs/design/10-intake-and-triggers.md) | Where ideas come from; how events become Work Items |
 | [Code to build](docs/design/11-code-to-build.md) | Branches, pull requests, approvals in GitHub, merge and build |
 | [Solo users, database changes, app secrets](docs/design/12-solo-migrations-secrets.md) | One‑person teams, safe migrations, secrets agents never see |
+| [Scaling](docs/design/13-scaling.md) | What limits us, the work queue, and the load test |
 | [Roadmap](docs/design/roadmap.md) | Phases P0–P4 |
 | [Decisions (ADRs)](docs/adr/) | Why we chose what we chose |
 | [Spikes](docs/spikes/) | Experiments that test risky assumptions (first: AgentCore) |

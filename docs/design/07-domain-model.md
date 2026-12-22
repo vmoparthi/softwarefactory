@@ -21,6 +21,7 @@
 | **FeedbackRecord** | see §5 | Append‑only Ledger |
 | **Approval / Waiver** | `who`, `role`, `decision`, `at`, `channel`, `selfApproved` ([12 §1](12-solo-migrations-secrets.md)); Waiver: `rule`, `justification`, `expiresAt` | |
 | **Deployment** | `id`, `environment`, `version`, `state`, `lockId`, `rollbackOf?` | Created by the Deploy step in Ship |
+| **SlotRequest** | `id`, `pools[]`, `orgId`, `projectId`, `repo`, `workItemId`, `priority` (hotfix, started, new), `state` (waiting, granted, running, released, expired), `callbackId`, `requestedAt`, `expiresAt` | One per agent run or build ([13 §2](13-scaling.md)) |
 | **ChangeSet** | `id`, `workItemId`, `pullRequests[]` (repo, PR, merge order), `state`, `rollbackSet[]` | Groups linked PRs across repos ([08 §5.3](08-p1-gaps-design.md)) |
 | **AgentDefinition** | `name@ver`, `stage`, `step`, `prompt ref`, `tools[]`, `modelRoute`, `outputSchema`, `evalStatus`, `approvalStatus` | Registry entry (04 §3.9) |
 | **MemoryRecord** | `scope`, `type`, `content`, `source`, `status: active \| proposed \| retired` | 04 §3.6 |
@@ -241,7 +242,7 @@ created_at: timestamp
 ```
 
 ## 6. Storage
-Entities live in DynamoDB: `sf-core` (records), `sf-ledger` (FeedbackRecord) and `sf-locks` (deploy and intake locks). Keys, main lookups and consistency rules: [ADR-0009](../adr/0009-dynamodb-records-and-ledger.md).
+Entities live in DynamoDB: `sf-core` (records), `sf-ledger` (FeedbackRecord) and `sf-locks` (deploy and intake locks, slot requests). Keys, main lookups and consistency rules: [ADR-0009](../adr/0009-dynamodb-records-and-ledger.md).
 
 ## 7. Versioning rules
 - Every artifact carries `schemaVersion`; schema changes are additive within a major version.
