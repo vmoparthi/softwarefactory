@@ -21,6 +21,9 @@ node_modules/
 *.pem
 *.key
 
+# Your own model choices
+models.yaml
+
 # Terraform
 .terraform/
 *.tfstate

@@ -20,7 +20,7 @@ gate = automated checks → AI reviewer → human approval
 | **Build** | Code, tests, security scans, independent review | One pull request |
 | **Ship** | Package, set up infrastructure, deploy to staging | The production release |
 
-> **Status: early P1, not ready for real projects.** Define, Design and Build run on a laptop with a **fake AI model** whose answers are prepared. There is no real model, GitHub or AWS connection yet, and Ship isn't built. The full design is in [`docs/`](docs/).
+> **Status: early P1, not ready for real projects.** Define, Design and Build run on a laptop with a **fake AI model** whose answers are prepared. `sf new` uses real models in Amazon Bedrock, but it is new and not measured yet. There is no GitHub connection or AWS deployment yet, and Ship isn't built. The full design is in [`docs/`](docs/).
 
 ## Try it
 You need Git 2.41+, Python 3.12+ and [uv](https://docs.astral.sh/uv/). No AWS account or API key.
@@ -37,6 +37,14 @@ You approve each stage in the terminal. The demo creates a tiny Python project i
 
 The demo runs the project's tests directly on your computer. That is fine here, because the code is prepared. If you have [Docker](https://docs.docker.com/get-started/get-docker/), add `--docker` to run them in a sandbox with no network and no access to your files.
 
+**With real AI models:** you need Docker, an AWS sign-in on your computer, and access to the models in Amazon Bedrock. You can use any Bedrock text model that accepts system prompts. Copy [`models.example.yaml`](models.example.yaml) to `models.yaml`, fill in your model ids, and run:
+
+```bash
+uv run sf new "A small library that turns text into a URL slug"
+```
+
+Your request and the code go to the models you chose, and AWS charges your account. A run stops at the token limit in `models.yaml`. For now, projects are limited to Python without extra packages.
+
 To see what happened in a run, use the folder the demo printed:
 
 ```bash
@@ -50,7 +58,7 @@ It lists every step with its time, tokens and result, and how long the run waite
 ## Key ideas
 - **Any project, any cloud.** Stack Packs teach the factory a tech stack; Cloud Packs teach it a deployment target. A generic fallback pack covers everything else.
 - **Humans stay accountable.** Human approval at every gate by default; looser gate modes are opt‑in and governed.
-- **Runs in your AWS account.** Reference deployment uses Amazon Bedrock AgentCore, Bedrock (Claude), Lambda, API Gateway, DynamoDB and S3. Your code and data stay with you. Running outside AWS is possible later, but not planned yet.
+- **Runs in your AWS account.** Reference deployment uses Amazon Bedrock AgentCore, Bedrock (any model), Lambda, API Gateway, DynamoDB and S3. Your code and data stay with you. Running outside AWS is possible later, but not planned yet.
 - **Enterprise features included.** SSO, multi‑tenancy, guardrails and compliance are part of the open source edition.
 - **Python** core, Lambda durable functions for pipelines, Cedar for access policy, MCP for agent tools.
 

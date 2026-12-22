@@ -65,7 +65,7 @@ Editable source: [aws-architecture.drawio](../diagrams/aws-architecture.drawio) 
 | Artifacts | **S3** (with versioning and Object Lock for audit) | |
 | Images | **ECR** | Factory images and Stack Pack sandbox images |
 | Secrets | **Secrets Manager + KMS** | Customer‑managed keys supported |
-| LLMs | **Amazon Bedrock** (Claude) by default; Anthropic API optional | Data stays in the customer's account |
+| LLMs | **Any model in Amazon Bedrock** ([ADR-0011](../adr/0011-any-model-through-bedrock.md)) | Data stays in the customer's account |
 | Events | **EventBridge** | Customers subscribe with their own rules |
 | Identity | Customer IdP via SAML/OIDC; **Cognito** for small installs | |
 | Edge | **AWS WAF** on API Gateway and CloudFront; optional private API endpoint | |
@@ -89,7 +89,7 @@ A fresh install must not fail or throttle on day one because of account limits. 
 | Check | Pass condition | If it fails |
 |---|---|---|
 | **Region** | AgentCore Runtime, Memory, Gateway and Identity are available in the chosen region | Offer supported regions; or per‑pillar fallback to another provider (e.g. our own memory service) |
-| **Bedrock model access** | Required Claude models are enabled in the account and region | Link to enable model access; block install until done |
+| **Bedrock model access** | The chosen models are enabled in the account and region | Link to enable model access; block install until done |
 | **Bedrock quotas** | Tokens‑per‑minute and requests‑per‑minute meet the sizing profile | Show the gap; generate the Service Quotas increase requests; install in reduced‑concurrency mode until approved |
 | **Cross‑region inference vs data residency** | If the org requires data to stay in‑region, cross‑region inference profiles are disabled | Use in‑region model IDs only; warn about lower throughput |
 | **AgentCore quotas** | Concurrent Runtime sessions and other limits meet the sizing profile | Same as Bedrock quotas |
@@ -109,7 +109,7 @@ Results are shown in the Console's **Health** page and included in support bundl
 Each agent run is its own **AgentCore Runtime session** ([04 §3.2](04-platform-core.md)):
 
 1. The orchestrator starts a session from the Stack Pack image in ECR.
-2. The agent loop (Claude Agent SDK) runs **inside the session**. Reasoning calls go to **Bedrock**. Remote tools go through **AgentCore Gateway**.
+2. The agent loop runs **inside the session**. Reasoning calls go to **Bedrock**. Remote tools go through **AgentCore Gateway**.
 3. Guardrails: egress allow‑list, a role for that run only, and token, time and cost limits.
 4. Outputs go to Git and S3, and the trace goes to CloudWatch. Then the session ends.
 

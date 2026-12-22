@@ -64,7 +64,7 @@ class LocalFactory:
             tracer_provider=tracing,
         )
 
-    def run(self, item: WorkItem, answer: Answer, timeout: int = 3600) -> WorkItem:
+    def run(self, item: WorkItem, answer: Answer, timeout: int = 7 * 24 * 3600) -> WorkItem:
         """Run one Work Item to the end, asking `answer` each time a person is needed."""
         self.store.create_work_item(item)
         event = StartEvent(org_id=item.org_id, work_item_id=item.id).model_dump_json()

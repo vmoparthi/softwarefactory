@@ -15,7 +15,7 @@ The design recommended a TypeScript monorepo, but that was never confirmed. The 
 | Packaging / monorepo | **uv** workspaces |
 | API | **FastAPI** + **Pydantic v2** (Pydantic models also generate the JSON Schemas for artifacts, 07) |
 | Workflows | **AWS Lambda durable execution SDK (Python)** ([ADR-0007](0007-orchestration-lambda-durable-functions.md)) |
-| Agents | **Claude Agent SDK (Python)** |
+| Agents | No agent SDK for now, and any model ([ADR-0011](0011-any-model-through-bedrock.md)). Was: Claude Agent SDK |
 | AWS / AgentCore | boto3 and the AgentCore Python SDK, **only inside `agentcore` providers** |
 | MCP tools and gateway | Official **MCP Python SDK** |
 | Database | boto3 for DynamoDB, with Pydantic models ([ADR-0009](0009-dynamodb-records-and-ledger.md)) |

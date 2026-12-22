@@ -10,6 +10,7 @@ members = [
     "sf-core-sdk",
     "sf-gate-engine",
     "sf-orchestrator",
+    "sf-providers-agentcore",
     "sf-providers-local",
     "softwarefactory",
 ]
@@ -570,6 +571,7 @@ dependencies = [
     { name = "sf-core-sdk" },
     { name = "sf-gate-engine" },
     { name = "sf-orchestrator" },
+    { name = "sf-providers-agentcore" },
     { name = "sf-providers-local" },
     { name = "typer" },
 ]
@@ -583,6 +585,7 @@ requires-dist = [
     { name = "sf-core-sdk", editable = "packages/sf_core_sdk" },
     { name = "sf-gate-engine", editable = "packages/sf_gate_engine" },
     { name = "sf-orchestrator", editable = "services/orchestrator" },
+    { name = "sf-providers-agentcore", editable = "packages/sf_providers_agentcore" },
     { name = "sf-providers-local", editable = "packages/sf_providers_local" },
     { name = "typer", specifier = ">=0.15" },
 ]
@@ -659,6 +662,23 @@ requires-dist = [
 ]
 
 [[package]]
+name = "sf-providers-agentcore"
+version = "0.0.1"
+source = { editable = "packages/sf_providers_agentcore" }
+dependencies = [
+    { name = "boto3" },
+    { name = "sf-core" },
+    { name = "sf-core-sdk" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "boto3", specifier = ">=1.42,<2" },
+    { name = "sf-core", editable = "packages/sf_core" },
+    { name = "sf-core-sdk", editable = "packages/sf_core_sdk" },
+]
+
+[[package]]
 name = "sf-providers-local"
 version = "0.0.1"
 source = { editable = "packages/sf_providers_local" }
@@ -697,6 +717,7 @@ dependencies = [
     { name = "sf-core-sdk" },
     { name = "sf-gate-engine" },
     { name = "sf-orchestrator" },
+    { name = "sf-providers-agentcore" },
     { name = "sf-providers-local" },
 ]
 
@@ -718,6 +739,7 @@ requires-dist = [
     { name = "sf-core-sdk", editable = "packages/sf_core_sdk" },
     { name = "sf-gate-engine", editable = "packages/sf_gate_engine" },
     { name = "sf-orchestrator", editable = "services/orchestrator" },
+    { name = "sf-providers-agentcore", editable = "packages/sf_providers_agentcore" },
     { name = "sf-providers-local", editable = "packages/sf_providers_local" },
 ]
 

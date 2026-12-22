@@ -36,7 +36,7 @@ Sources: AgentCore quotas page, AgentCore pricing page. Numbers can change; the 
 
 | # | Question | Pass condition |
 |---|---|---|
-| Q1 | Can a Python Claude Agent SDK coding agent, in a container built from our Stack Pack runtime image, run in AgentCore Runtime? | Deploys and runs; image < 2 GB (or V2 confirmed) |
+| Q1 | Can a Python coding agent built with an SDK for many models (first candidate: Strands Agents), in a container built from our Stack Pack runtime image, run in AgentCore Runtime? | Deploys and runs; image < 2 GB (or V2 confirmed) |
 | Q2 | Can it complete a real coding task end to end (clone, edit, `uv`/`ruff`/`pyright`/`pytest`, commit, open a PR)? | ≥ 4 of 5 runs succeed on the sample tasks |
 | Q3 | Do long runs work (> 15 min) via async invocation, and can a run resume from a git checkpoint after the session dies? | 45‑min run completes; killed run resumes from last commit |
 | Q4 | **Can we restrict network egress** to an allow‑list (git host, package mirror, Bedrock, Gateway)? | Disallowed host unreachable; allowed hosts work |
@@ -46,14 +46,14 @@ Sources: AgentCore quotas page, AgentCore pricing page. Numbers can change; the 
 | Q8 | Does **AgentCore Memory** keep two tenants apart using namespaces in one memory resource? | Tenant A cannot retrieve tenant B's records |
 | Q9 | *Dropped: S3 Vectors is postponed ([ADR-0010](../adr/0010-four-stages-and-simpler-platform.md))* | — |
 | Q10 | Can we attribute cost per agent run (runtime + model tokens)? | Cost per run reported within ±10% of the bill |
-| Q11 | What are the **Bedrock** quotas and model access in a fresh account for the Claude models we route to? | Known numbers; quota requests filed if too low for 10 concurrent runs |
+| Q11 | What are the **Bedrock** quotas and model access in a fresh account for the models we route to? | Known numbers; quota requests filed if too low for 10 concurrent runs |
 | Q12 | Can heavy builds (container image) be handed to **CodeBuild** as a tool? | Image built and pushed to ECR from an agent tool call |
 | Q13 | Do **Lambda durable functions** work as our orchestrator in us-east-1 ([ADR-0007](../adr/0007-orchestration-lambda-durable-functions.md))? Callback waits of several days, resume from a GitHub review webhook, map fan‑out, version pinning for in‑flight runs | A callback waits ≥ 3 days and resumes; a deploy of new code doesn't break a running execution; ops/storage per Work Item well under 30,000 / 100 MB |
 | Q14 | Is **AgentCore Evaluations** (offline and online) available and usable for our evals? | One custom evaluator scores 20 recorded agent runs; one online config scores live runs |
 
 ## 4. Setup (day 1 morning)
 - **AWS account:** a separate sandbox account (not production), us-east-1, with an AWS Budget alert at USD 200 and USD 500.
-- **Model access:** enable the Claude models on Bedrock; record default quotas (Q11).
+- **Model access:** enable the chosen models on Bedrock; record default quotas (Q11).
 - **GitHub:** a throwaway sample repo `sf-spike-sample` (small FastAPI service with tests), plus a GitHub App or fine‑grained token scoped to that repo only.
 - **Local:** Python 3.12, uv, Docker (arm64 builds), AWS CLI, the AgentCore Python SDK / starter toolkit.
 - **No servers or database cluster needed:** orchestration in the spike is a small Lambda durable function (or a Python script).
@@ -98,7 +98,7 @@ Based on the published us-east-1 prices (§2) and these assumptions: ~60 agent r
 | **Bedrock model tokens** (the main cost; depends on model and prompt caching) | **$100–$350** (assumes roughly $2–$6 per coding run across ~60 runs; measured exactly in E3/E12) |
 | **Total** | **~$125–$380**, under the $500 cap |
 
-Model token prices are not quoted here because they depend on the Claude model chosen on Bedrock; E2/E3 record the real figures.
+Model token prices are not quoted here because they depend on the model chosen on Bedrock; E2/E3 record the real figures.
 
 ## 8. Deliverables
 1. `docs/spikes/spike-01-agentcore-report.md`: measurements for Q1–Q12, costs, screenshots or logs, and the decision.
@@ -108,6 +108,6 @@ Model token prices are not quoted here because they depend on the Claude model c
 
 ## 9. What's needed from you before day 1
 - A sandbox AWS account in us-east-1 with admin access for the spike, and the Budget alerts set.
-- Claude model access enabled in Bedrock (console step that needs your approval).
+- Access to the chosen models enabled in Bedrock (console step that needs your approval).
 - A throwaway GitHub repo and a fine‑grained token or GitHub App scoped to it only.
 - Decide who runs it: you, or me working in this session with AWS credentials you configure locally (I never handle the credentials themselves; the AWS CLI reads them from your profile).

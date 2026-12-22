@@ -1,0 +1,17 @@
+# Which AI model does what. Copy this to models.yaml and fill in the ids you want.
+# Any Amazon Bedrock text model works that accepts system prompts. Find the ids at
+# https://docs.aws.amazon.com/bedrock/latest/userguide/model-cards.html
+# Use different companies for `balanced` and `deep` if you want a more independent reviewer.
+provider: bedrock
+region: us-east-1
+
+# A run stops when it has used this many tokens, in and out. Model calls cost money.
+token_limit: 1000000
+
+models:
+  fast: CHOOSE-A-MODEL-ID # small jobs. Not used yet
+  balanced: CHOOSE-A-MODEL-ID # requirements and code
+  deep: # design and reviews
+    id: CHOOSE-A-MODEL-ID
+    # Set this if replies are cut off. Each model has its own maximum.
+    # max_output_tokens: 32000

@@ -23,7 +23,7 @@ from sf_core.gates import (
     HumanResponse,
 )
 from sf_core.work import StageInput, StageOutput, WorkItem, move_work_item
-from sf_core_sdk.interfaces import Conflict
+from sf_core_sdk.interfaces import Conflict, ModelFailed
 from sf_core_sdk.telemetry import create_tracer_provider
 from sf_gate_engine import load_policy
 from sf_orchestrator import ReviewKind, ReviewRequest, Services, create_handler
@@ -67,12 +67,13 @@ class ScriptedTeam:
         self.questions: dict[Stage, list[Choice]] = {}
         self.choices: dict[Stage, list[Choice]] = {}
         self.crashes: dict[Stage, int] = {}
+        self.crash: Exception = RuntimeError("model unavailable")
         self.follows_answers = True
 
     def work(self, given: StageInput) -> StageOutput:
         if self.crashes.get(given.stage, 0) > 0:
             self.crashes[given.stage] -= 1
-            raise RuntimeError("model unavailable")
+            raise self.crash
         self.inputs.append(given)
         if questions := self.questions.get(given.stage):
             return StageOutput(agent="agent@1", question=questions.pop(0))
@@ -350,6 +351,15 @@ def test_a_long_outage_stops_for_a_person(factory: Factory) -> None:
     factory.team.crashes[Stage.DEFINE] = 3
     factory.run(lambda _: person(HumanAction.REQUEST_CHANGES, comments=[Comment(text="again")]))
     assert factory.kinds[0] == (Stage.DEFINE, K)
+
+
+def test_a_call_that_cannot_work_is_not_repeated(factory: Factory) -> None:
+    factory.team.crashes[Stage.DEFINE] = 3
+    factory.team.crash = ModelFailed("no access to this model")
+    factory.run(lambda _: person(HumanAction.REJECT))
+    assert factory.kinds == [(Stage.DEFINE, K)]
+    assert "no access to this model" in factory.requests[0].reason
+    assert factory.team.crashes[Stage.DEFINE] == 2
 
 
 def test_a_persons_comments_survive_later_failed_tries(factory: Factory) -> None:

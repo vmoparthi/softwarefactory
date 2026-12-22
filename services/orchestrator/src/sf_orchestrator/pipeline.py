@@ -55,7 +55,7 @@ from sf_core.work import (
     move_work_item,
 )
 from sf_core_sdk import telemetry
-from sf_core_sdk.interfaces import AlreadyExists, Conflict
+from sf_core_sdk.interfaces import AlreadyExists, Conflict, ModelFailed
 from sf_gate_engine import (
     ACCEPTED,
     GateOutcome,
@@ -89,7 +89,14 @@ def _patient(error: Exception, attempt: int) -> RetryDecision:
     )
 
 
-AGENT_STEP = StepConfig(retry_strategy=_SHORT_RETRY)
+def _agent_retry(error: Exception, attempt: int) -> RetryDecision:
+    """Repeating a call that can't work only costs time and money."""
+    if isinstance(error, ModelFailed):
+        return RetryDecision.no_retry()
+    return _SHORT_RETRY(error, attempt)
+
+
+AGENT_STEP = StepConfig(retry_strategy=_agent_retry)
 SAVE_STEP = StepConfig(retry_strategy=_patient)
 ASK = WaitForCallbackConfig(retry_strategy=_patient)
 

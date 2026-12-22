@@ -1,0 +1,18 @@
+[project]
+name = "sf-providers-agentcore"
+version = "0.0.1"
+description = "Providers for AWS. The only package that may use the AWS SDK"
+requires-python = ">=3.12"
+license = "Apache-2.0"
+dependencies = ["boto3>=1.42,<2", "sf-core", "sf-core-sdk"]
+
+[tool.uv.sources]
+sf-core = { workspace = true }
+sf-core-sdk = { workspace = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sf_providers_agentcore"]
