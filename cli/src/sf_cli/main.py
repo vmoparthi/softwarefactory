@@ -13,7 +13,7 @@ from sf_core.artifacts import CodeChange
 from sf_core.enums import HumanAction, Stage, WorkItemType
 from sf_core.gates import Comment, HumanResponse
 from sf_core.work import WorkItem
-from sf_core_sdk.interfaces import SandboxUnavailable
+from sf_core_sdk.interfaces import ModelFailed, SandboxUnavailable
 from sf_gate_engine import load_policy
 from sf_orchestrator import ReviewKind, ReviewRequest
 from sf_providers_local.demo import demo_answers
@@ -22,9 +22,14 @@ from sf_providers_local.sandbox import DockerSandbox, NoSandbox
 from sf_providers_local.traces import read_spans
 
 from sf_cli.local import TRACES, LocalFactory
+from sf_cli.models import load_settings
 from sf_cli.timeline import timeline
 
 USER = "you"
+SANDBOX_RULE = (
+    "Rules for this project: Python only. The tests run without a network, and with only the "
+    "Python standard library and pytest installed. So don't use other packages."
+)
 _HIDDEN = {"Cc", "Cf", "Co", "Cs", "Zl", "Zp"}
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 
@@ -46,9 +51,7 @@ def demo(
 ) -> None:
     """Build a tiny project with a fake AI model. No accounts, no costs."""
     folder = folder or Path(tempfile.mkdtemp(prefix="sf-demo-"))
-    if folder.exists() and any(folder.iterdir()):
-        typer.echo(f"{folder} is not empty. Choose another folder.", err=True)
-        raise typer.Exit(2)
+    _check_empty(folder)
     policy = load_policy(files("sf_cli").joinpath("solo.yaml").read_text())
     sandbox = _docker_sandbox() if docker else NoSandbox()
     factory = LocalFactory(folder, FakeModel(demo_answers()), policy, sandbox)
@@ -63,7 +66,55 @@ def demo(
     typer.echo(f"Work Item: {item.title}\nThe AI model is fake: its answers are prepared.")
     where = "in a Docker sandbox" if docker else "on this computer, without a sandbox"
     typer.echo(f"The project's tests run {where}.\n")
+    _run(factory, item, folder, yes)
 
+
+@app.command()
+def new(
+    request: Annotated[str, typer.Argument(help="What to build, in a few sentences.")],
+    models: Annotated[
+        Path, typer.Option(help="Which AI models to use. See models.example.yaml.")
+    ] = Path("models.yaml"),
+    folder: Annotated[
+        Path, typer.Option(help="Where to put the project and records. Must be empty.")
+    ] = Path("sf-project"),
+) -> None:
+    """Build a small Python project with real AI models. This uses your AWS account."""
+    _check_empty(folder)
+    if not request.strip():
+        typer.echo("Say what to build.", err=True)
+        raise typer.Exit(2)
+    try:
+        settings = load_settings(models)
+        provider = settings.connect()
+    except (ValueError, ModelFailed) as error:
+        typer.echo(safe_lines(str(error)), err=True)
+        raise typer.Exit(2) from None
+    sandbox = _docker_sandbox()
+    policy = load_policy(files("sf_cli").joinpath("solo.yaml").read_text())
+    factory = LocalFactory(folder, provider, policy, sandbox)
+    item = WorkItem(
+        org_id="local",
+        project_id="project",
+        type=WorkItemType.NEW_PROJECT,
+        title=request.strip().splitlines()[0][:80],
+        intent=f"{request.strip()}\n\n{SANDBOX_RULE}",
+        requested_by=USER,
+    )
+    for tier, choice in settings.models.items():
+        typer.echo(f"{tier.value.title()} model: {choice.id}")
+    typer.echo("Your request and the code go to these models, at the cost of your AWS account.")
+    typer.echo(f"The run stops after {settings.token_limit} tokens.\n")
+    _run(factory, item, folder, yes=False)
+
+
+def _check_empty(folder: Path) -> None:
+    if folder.exists() and (not folder.is_dir() or any(folder.iterdir())):
+        typer.echo(f"{folder} is not empty. Choose another folder.", err=True)
+        raise typer.Exit(2)
+
+
+def _run(factory: LocalFactory, item: WorkItem, folder: Path, yes: bool) -> None:
     def answer(request: ReviewRequest) -> HumanResponse:
         _show(factory, request, brief=yes)
         if yes and HumanAction.APPROVE in request.allowed:
@@ -71,7 +122,11 @@ def demo(
             return _response(HumanAction.APPROVE, request)
         return _prompt(request)
 
-    done = factory.run(item, answer)
+    try:
+        done = factory.run(item, answer)
+    except RuntimeError as error:
+        typer.echo(safe_lines(str(error)), err=True)
+        raise typer.Exit(1) from None
     typer.echo(f"Finished: {done.state.value}")
     typer.echo(f"Project:  {factory.repo}")
     typer.echo(f"Records:  {folder / 'factory.db'}")
@@ -156,6 +211,10 @@ def safe(text: str) -> str:
         c if c == "\t" or unicodedata.category(c) not in _HIDDEN else f"\\u{ord(c):04x}"
         for c in text
     )
+
+
+def safe_lines(text: str) -> str:
+    return "\n".join(safe(line) for line in text.splitlines())
 
 
 def _prompt(request: ReviewRequest) -> HumanResponse:

@@ -48,7 +48,7 @@ New pillars compared with the earlier docs: **Evaluation** (10) and **Events & I
 |---|---|---|---|
 | 1 | Orchestration | **Lambda durable functions** (one durable execution per Work Item; callbacks for approvals); plain **Lambda** for short jobs | Same code under **SAM local** |
 | 2 | Isolated Runtime | **AgentCore Runtime** (session‑isolated microVMs); **AgentCore Code Interpreter & Browser**; **CodeBuild** for heavy builds | One **Docker container** per agent run (rootless, no host mounts, restricted network) |
-| 3 | Models | **Amazon Bedrock** (Claude), cross‑region inference, prompt caching, **Bedrock Guardrails** | **Fake provider** (recorded responses, for tests) or real Bedrock / Anthropic API with the developer's own credentials |
+| 3 | Models | **Amazon Bedrock** (any model), cross‑region inference, prompt caching, **Bedrock Guardrails** | **Fake provider** (recorded responses, for tests) or real Bedrock with the developer's own AWS sign-in |
 | 4 | Tools | **AgentCore Gateway** (MCP endpoint, API/Lambda targets, tool search) | Our **MCP Gateway** |
 | 5 | Context | Our **Context Engine**: linked documents + repo map in **S3**; agents search the code in their sandbox. No vector store at first | Same, on local disk |
 | 6 | Memory | **AgentCore Memory** + our governance layer | Our Memory service on **DynamoDB Local**, keyword search only |
@@ -72,7 +72,7 @@ Same in both flavors: the Gate Engine, the Context Engine, pipeline definitions,
 
 Two levels:
 - **Macro (pipeline):** one **durable execution** per Pipeline Run, written in Python; a child context per Stage, with its steps inside. Gates are durable steps; human approvals are **callbacks** that can wait for days with no compute charge (resumed with `SendDurableExecutionCallbackSuccess`). Rework loops, retries, timeouts and escalation live here.
-- **Micro (inside a stage):** the agent loop (Claude Agent SDK) running inside the Runtime: planning, tool calls, sub‑agents. One coder agent works through the task plan by default. For large work (P2), independent tasks become a durable **map/parallel** fan‑out, each with its own Runtime session, then a merge step.
+- **Micro (inside a stage):** the agent loop running inside the Runtime: planning, tool calls, sub‑agents. One coder agent works through the task plan by default. For large work (P2), independent tasks become a durable **map/parallel** fan‑out, each with its own Runtime session, then a merge step.
 
 **AgentCore flavor:** a step calls `InvokeAgentRuntime` asynchronously with a session id per agent run and a callback id; the run's completion handler resumes the durable execution. Handler code is deterministic (it is replayed on resume); all side effects happen inside steps. The session id is stored on the `AgentRun` record for tracing and replay.
 
@@ -99,14 +99,18 @@ Two levels:
 **Limits:** a container shares the Linux kernel with its host, so this is weaker than the microVMs of AgentCore. The project's own dependencies aren't installed yet, so tests can only use Python and pytest. Code inside the tests could still forge its own report, so changes to test settings go to a person.
 
 ### 3.3 Models (Model Gateway)
+**Built so far (P1):** `BedrockModel` works with any Bedrock model that accepts messages and system prompts. `models.yaml` maps each tier to a model id and sets a token limit for a run. The reply format is part of the instructions, and every reply is checked ([ADR-0011](../adr/0011-any-model-through-bedrock.md)). Not built yet: fallback models, prompt caching, guardrails and limits in money.
+
+**Parked:** Amazon Bedrock Gateway and smart routing, until they leave gated preview (ADR-0011).
+
 - **One internal API** for all model calls; agents never call providers directly.
 - **Routing by step and task**, set in policy:
 
   | Use | Model tier (example) |
   |---|---|
-  | Architecture, AI review, security review | Most capable Claude model (Opus class) |
-  | Code, tests | Balanced Claude model (Sonnet class) |
-  | Triage, summarising, classification | Fast Claude model (Haiku class) |
+  | Architecture, AI review, security review | `deep`: a most capable model |
+  | Code, tests | `balanced`: good at code for its price |
+  | Triage, summarising, classification | `fast`: quick and cheap |
 - **Prompt caching** for stable context prefixes (role prompt, conventions, repo map) to cut cost and latency.
 - **Fallback:** region / inference profile fallback on Bedrock; optional Anthropic API fallback, **off by default**, enabled by the operator.
 - **Guardrails:** Bedrock Guardrails for PII and content filters.

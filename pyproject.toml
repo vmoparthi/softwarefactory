@@ -8,6 +8,7 @@ dependencies = [
     "sf-core",
     "sf-core-sdk",
     "sf-gate-engine",
+    "sf-providers-agentcore",
     "sf-providers-local",
     "sf-agents",
     "sf-orchestrator",
@@ -34,6 +35,7 @@ members = ["packages/*", "services/*", "cli"]
 sf-core = { workspace = true }
 sf-core-sdk = { workspace = true }
 sf-gate-engine = { workspace = true }
+sf-providers-agentcore = { workspace = true }
 sf-providers-local = { workspace = true }
 sf-agents = { workspace = true }
 sf-orchestrator = { workspace = true }
@@ -58,6 +60,7 @@ ignore = ["RUF012"] # Pydantic copies mutable defaults for each instance
 
 [tool.ruff.lint.per-file-ignores]
 "**/tests/**" = ["S101", "S603", "S607"]
+"packages/sf_providers_agentcore/**" = ["S101", "TID251"]
 
 [tool.pyright]
 include = ["packages", "services", "cli"]

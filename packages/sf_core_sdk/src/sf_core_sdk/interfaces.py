@@ -108,8 +108,18 @@ class ModelResponse(Model):
     output_tokens: int = Field(ge=0)
 
 
+class ModelFailed(Exception):
+    """The model can't do this, and the same call would fail again. So it isn't retried."""
+
+
 class ModelProvider(Protocol):
-    def complete(self, request: ModelRequest) -> ModelResponse: ...
+    def complete(self, request: ModelRequest) -> ModelResponse:
+        """Tell the model to reply in the format of `json_schema`, and return what it sent.
+
+        The caller checks the reply. ModelFailed if trying again won't help. Other errors are
+        retried.
+        """
+        ...
 
 
 class SandboxUnavailable(Exception):

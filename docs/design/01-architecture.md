@@ -290,8 +290,8 @@ flowchart TB
 | **API and Console** | **API Gateway + Lambda** (FastAPI); Console as static files on **S3 + CloudFront** ([ADR-0008](../adr/0008-control-plane-lambda-api-gateway.md)) |
 | **Intake** | GitHub Issues (label `factory`, `/factory`) → **API Gateway + Lambda** (verify webhook) → **EventBridge** ([10](10-intake-and-triggers.md)) |
 | **Orchestrator** | **Lambda durable functions**: one durable execution per Work Item; callbacks for approvals ([ADR-0007](../adr/0007-orchestration-lambda-durable-functions.md)) |
-| **Each stage** | **Context Engine** (Lambda: linked documents, repo map, Memory) → **AgentCore Runtime** running a Claude agent on **Bedrock** → tools through **AgentCore Gateway + Policy (Cedar) + Identity** |
-| **Gate** | **CodeBuild** checks → AI reviewer (separate Claude agent) → person approves in the **GitHub PR**; the review webhook resumes the durable execution ([11](11-code-to-build.md)) |
+| **Each stage** | **Context Engine** (Lambda: linked documents, repo map, Memory) → **AgentCore Runtime** running the stage's agent, with any **Bedrock** model → tools through **AgentCore Gateway + Policy (Cedar) + Identity** |
+| **Gate** | **CodeBuild** checks → AI reviewer (separate agent, can use another model) → person approves in the **GitHub PR**; the review webhook resumes the durable execution ([11](11-code-to-build.md)) |
 | **Memory, records, observability** | **AgentCore Memory** (task episodes, facts, approved rules, feedback); **DynamoDB** (records, Feedback Ledger, [ADR-0009](../adr/0009-dynamodb-records-and-ledger.md)) + **S3** (artifacts, audit with Object Lock); **CloudWatch** (traces, cost) |
 | **Evals** (beside the pipeline) | Datasets in **S3**; runner as a **Lambda durable function**; scoring with **AgentCore Evaluations**; canary by the orchestrator; online evals + **CloudWatch** alarms → promote or roll back ([04 §3.10](04-platform-core.md)) |
 | **Ship** | **CodeBuild** (image, SBOM, signing with **KMS**) → **ECR** (store and scan) → Deploy through a Cloud Pack |
@@ -303,7 +303,7 @@ Editable source: [aws-architecture.drawio](../diagrams/aws-architecture.drawio) 
 ### Components
 - **Scheduler:** a Lambda function that decides which waiting work starts next, within AWS limits and fairly between projects ([13](13-scaling.md)).
 - **Orchestrator:** **AWS Lambda durable functions** ([ADR-0007](../adr/0007-orchestration-lambda-durable-functions.md)). Each Pipeline Run is one durable execution written in Python; each Stage is a child context; human gates are *callbacks* that can wait for days with no compute charge. Gives checkpoints, retries, timeouts and resume.
-- **Agent Runner:** starts agents (**Claude Agent SDK**) inside a fresh isolated session per task (AgentCore Runtime session, or a Docker container in the `local` flavor), with:
+- **Agent Runner:** starts agents inside a fresh isolated session per task (AgentCore Runtime session, or a Docker container in the `local` flavor), with:
   - a role prompt (from the stage) plus context (from the Stack Pack and earlier artifacts)
   - a per-step **tool allow-list** (e.g. the Coder cannot touch cloud credentials; only the Infrastructure and Deploy steps can)
   - token and cost budgets, wall‑clock limits, and full trace capture.
@@ -369,13 +369,13 @@ Initial pack set (proposed): Stacks: Node/TS API, Python API, React SPA. Clouds:
 
 | Area | Choice | Why |
 |---|---|---|
-| Core language | **Python 3.12+** (uv workspaces; FastAPI, Pydantic, Lambda durable execution SDK, Claude Agent SDK); **TypeScript/React for the Console only** | [ADR-0005](../adr/0005-python-core-language.md) |
+| Core language | **Python 3.12+** (uv workspaces; FastAPI, Pydantic, Lambda durable execution SDK); **TypeScript/React for the Console only** | [ADR-0005](../adr/0005-python-core-language.md) |
 | Workflows | **Lambda durable functions** | Durable, long‑running human waits, retries; serverless |
-| Agents | **Claude Agent SDK** + MCP tools | Built for tool‑using, multi‑step coding agents |
+| Agents | Plain model calls now; an SDK that works with many models once agents need MCP tools | [ADR-0011](../adr/0011-any-model-through-bedrock.md) |
 | Policy | **Cedar** (who may do what); gate rules in the Python Gate Engine; infrastructure rules in **Checkov** | See [04 §3.8](04-platform-core.md) |
 | IaC | **OpenTofu/Terraform** first, Pulumi optional | Widest multi‑cloud coverage |
 | Hosting | **AWS**: Lambda + API Gateway (control plane, [ADR-0008](../adr/0008-control-plane-lambda-api-gateway.md)), **AgentCore** (runtime, gateway, memory, identity, observability), DynamoDB, S3, Secrets Manager/KMS, EventBridge ([ADR-0001](../adr/0001-aws-hosting-marketplace-open-core.md)) | No always‑on servers |
-| Models | **Amazon Bedrock** (Claude) by default; Anthropic API optional | Data and token billing stay in the customer's AWS account |
+| Models | **Any model in Amazon Bedrock**, chosen in a settings file ([ADR-0011](../adr/0011-any-model-through-bedrock.md)) | Data and token billing stay in the customer's AWS account |
 | Data | **DynamoDB** + S3 ([ADR-0009](../adr/0009-dynamodb-records-and-ledger.md)) | Serverless; no connections to manage |
 | Sandboxes | AgentCore Runtime (`agentcore`), Docker (`local`) | See [04 §2](04-platform-core.md) |
 | Console | React + TypeScript (client generated from the API's OpenAPI spec) | The only TypeScript component |
