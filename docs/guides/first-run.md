@@ -75,6 +75,8 @@ uv run sf new "A small library that turns text into a URL slug"
 - Keep the terminal open. Closing it stops the run, and a stopped run can't be continued yet.
 - Projects can use only Python's standard library and pytest.
 
+To work in your browser instead, build the [Console](../../README.md#in-your-browser) and run `uv run sf console --models models.yaml`. Its projects go into `sf-console`.
+
 Then see the time, tokens and result of every step:
 
 ```bash

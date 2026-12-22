@@ -71,6 +71,27 @@ Build, try 1
   merge         0.1 s
 ```
 
+### In your browser
+
+The Console shows the same demo as a web page, where you read the work and approve it. It also needs [Node.js](https://nodejs.org/) 22 or newer. Build the pages once:
+
+```bash
+cd console
+npm ci
+npm run build
+cd ..
+```
+
+Then start it:
+
+```bash
+uv run sf console
+```
+
+![The Console: the Define stage of a project needs your approval](docs/images/console.jpg)
+
+It runs on your computer only, and nobody can use it without the key in the link that it prints. Several projects can run at the same time. If you stop the Console, unfinished work has to start again.
+
 ## Build something with real AI models
 
 `sf new` builds a small Python project from your own request, using models in Amazon Bedrock. You choose the models. **AWS charges your account for them.**
@@ -80,6 +101,8 @@ You also need [Docker](https://docs.docker.com/get-started/get-docker/) and an A
 ```bash
 uv run sf new "A small library that turns text into a URL slug"
 ```
+
+Or use the Console, with `uv run sf console --models models.yaml`.
 
 - **Limits:** projects can use only Python's standard library and pytest. A run stops making model calls when it reaches your token limit.
 - **Safety:** the generated tests run in a Docker sandbox with no network and no access to your files.
@@ -107,6 +130,7 @@ Every stage ends at a **gate** with three steps:
 | Feature | Status |
 |---|---|
 | Define, Design and Build stages with gates | Works on a laptop |
+| Web Console to follow and approve the work | New. Works on a laptop, for one person |
 | Docker sandbox for generated tests | Works |
 | A record of every step, with time and tokens | Works |
 | The same record in Amazon CloudWatch (AgentCore Observability) | New, not yet tested on a real AWS account |

@@ -28,6 +28,22 @@ uv run pyright
 uv run pytest -n auto
 ```
 
+For a change in `console`, also run these there, with Node.js 22 or newer:
+
+```bash
+npm ci
+```
+
+```bash
+npm test
+```
+
+```bash
+npm run build
+```
+
+After a change to the API, run `npm run api` there. It updates the types that the pages use. To see changes at once, start `sf console` and `npm run dev`, and add the `#key=...` part of the printed link to the address of the dev server.
+
 ## Rules
 - **Work on a branch** and open a pull request to `main`.
 - **Tests come with the change.** They must not call real models or AWS.
@@ -47,7 +63,9 @@ uv run pytest -n auto
 | `packages/sf_providers_agentcore` | AWS services: Bedrock models, agents in AgentCore Runtime, and traces in CloudWatch |
 | `services/orchestrator` | The pipeline |
 | `services/agent_runtime` | The agents as a service inside AgentCore Runtime |
-| `cli` | The `sf` command |
+| `services/api` | The HTTP API that the Console uses |
+| `cli` | The `sf` command, and the background runs of the local Console |
+| `console` | The web pages, in React and TypeScript |
 | `policies` | Gate policies |
 | `deploy/aws` | The CDK project. Its tests need [Node.js](https://nodejs.org/) 22+, and are skipped without it |
 

@@ -4,6 +4,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from queue import Empty, Queue
+from threading import Event
 from typing import Any
 
 from aws_durable_execution_sdk_python_testing.runner import DurableFunctionTestRunner
@@ -24,6 +25,10 @@ from sf_providers_local.workspace import LocalGitWorkspace
 TRACES = "traces.jsonl"
 
 type Answer = Callable[[ReviewRequest], HumanResponse]
+
+
+class Stopped(Exception):
+    """The run was told to stop before it finished."""
 
 
 class QueueDesk:
@@ -68,13 +73,26 @@ class LocalFactory:
 
     def run(self, item: WorkItem, answer: Answer, timeout: int = 7 * 24 * 3600) -> WorkItem:
         """Run one Work Item to the end, asking `answer` each time a person is needed."""
+        self.store.create_work_item(item)
+        return self.resume(item, answer, timeout)
+
+    def resume(
+        self,
+        item: WorkItem,
+        answer: Answer,
+        timeout: int = 7 * 24 * 3600,
+        stop: Event | None = None,
+    ) -> WorkItem:
+        """Run a stored Work Item from the first stage. It keeps what people decided before.
+
+        Raises Stopped soon after `stop` is set.
+        """
         try:
-            return self._run(item, answer, timeout)
+            return self._run(item, answer, timeout, stop or Event())
         finally:
             self._tracing.force_flush()
 
-    def _run(self, item: WorkItem, answer: Answer, timeout: int) -> WorkItem:
-        self.store.create_work_item(item)
+    def _run(self, item: WorkItem, answer: Answer, timeout: int, stop: Event) -> WorkItem:
         event = StartEvent(org_id=item.org_id, work_item_id=item.id).model_dump_json()
         handler: Any = create_handler(self.services)
         with (
@@ -85,6 +103,8 @@ class LocalFactory:
             # Wait only once: the runner forgets an execution after a wait that timed out.
             finished = waiter.submit(runner.wait_for_result, arn, timeout)
             while not finished.done():
+                if stop.is_set():
+                    raise Stopped
                 try:
                     request = self.desk.requests.get(timeout=0.05)
                 except Empty:

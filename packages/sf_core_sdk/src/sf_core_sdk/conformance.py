@@ -246,6 +246,15 @@ class ArtifactStoreContract:
         }
         assert len(refs) == 4
 
+    def test_refs_are_listed_oldest_first(self, store: ArtifactStore) -> None:
+        saved = [
+            store.save("org-a", "w-1", stage, _brief())
+            for stage in (Stage.DESIGN, Stage.DEFINE, Stage.DESIGN)
+        ]
+        store.save("org-a", "w-2", Stage.DEFINE, _brief())
+        assert store.list_refs("org-a", "w-1") == saved
+        assert store.list_refs("org-b", "w-1") == []
+
     def test_missing_ref_is_not_found(self, store: ArtifactStore) -> None:
         with pytest.raises(NotFound):
             store.load("org-a", "missing")

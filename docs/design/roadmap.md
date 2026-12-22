@@ -22,7 +22,7 @@
 - ADR-0001 … ADR-0013
 
 ## P1: Walking skeleton (Python)
-**Built so far:** the shared models, provider interfaces with a conformance suite, the Gate Engine, the stage agents with a **fake** model, the durable pipeline for Define → Design → Build, OpenTelemetry traces (optionally sent to AgentCore Observability), a Docker sandbox for generated tests, a connection to any Amazon Bedrock model, `sf demo`, `sf new` and `sf trace`. A CDK project deploys the Define and Design agents to AgentCore Runtime ([guide](../guides/agentcore-trial.md)); it has not been deployed yet. On a laptop, records are in SQLite and the pipeline runs on the AWS durable execution test runner. That needs no Docker or AWS account; SAM local and DynamoDB Local come with the `agentcore` flavor.
+**Built so far:** the shared models, provider interfaces with a conformance suite, the Gate Engine, the stage agents with a **fake** model, the durable pipeline for Define → Design → Build, OpenTelemetry traces (optionally sent to AgentCore Observability), a Docker sandbox for generated tests, a connection to any Amazon Bedrock model, `sf demo`, `sf new`, `sf trace` and `sf console`, a web Console for one person on their own computer. A CDK project deploys the Define and Design agents to AgentCore Runtime ([guide](../guides/agentcore-trial.md)); it has not been deployed yet. On a laptop, records are in SQLite and the pipeline runs on the AWS durable execution test runner. That needs no Docker or AWS account; SAM local and DynamoDB Local come with the `agentcore` flavor.
 
 **Next:** a first run with real models ([guide](../guides/first-run.md)), then evals with AgentCore Evaluations ([ADR-0012](../adr/0012-traces-and-evals-on-agentcore.md)), then GitHub pull requests, then AWS ([spike 01](../spikes/spike-01-agentcore.md)). The factory refuses a real model without a sandbox.
 
@@ -95,7 +95,7 @@
 - GitOps deploys through existing tools (Argo CD)
 
 **Experience and operations**
-- Console with review inbox; Slack/Teams approvals
+- Console for teams on AWS, with sign-in and a shared review inbox (a local version for one person exists since P1); Slack/Teams approvals
 - DORA and value metrics; chargeback reports
 - HA reference deployment, backup/DR runbooks, upgrade path (N‑1 → N), support bundle export
 - Blueprints

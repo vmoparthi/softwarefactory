@@ -1,0 +1,1881 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Software Factory",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/info": {
+      "get": {
+        "summary": "Info",
+        "operationId": "info_api_info_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Info"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/work-items": {
+      "get": {
+        "summary": "List Work Items",
+        "operationId": "list_work_items_api_work_items_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WorkItemSummary"
+                  },
+                  "type": "array",
+                  "title": "Response List Work Items Api Work Items Get"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      },
+      "post": {
+        "summary": "Start",
+        "operationId": "start_api_work_items_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NewWorkItem"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkItemSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/work-items/{work_item_id}": {
+      "get": {
+        "summary": "Get Work Item",
+        "operationId": "get_work_item_api_work_items__work_item_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "work_item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Work Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkItemDetail"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/work-items/{work_item_id}/answer": {
+      "post": {
+        "summary": "Answer",
+        "operationId": "answer_api_work_items__work_item_id__answer_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "work_item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Work Item Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Answer"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/work-items/{work_item_id}/start-again": {
+      "post": {
+        "summary": "Start Again",
+        "operationId": "start_again_api_work_items__work_item_id__start_again_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "work_item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Work Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkItemSummary"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "AcceptanceCriterion": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Id"
+          },
+          "given": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Given"
+          },
+          "when": {
+            "type": "string",
+            "minLength": 1,
+            "title": "When"
+          },
+          "then": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Then"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "given",
+          "when",
+          "then"
+        ],
+        "title": "AcceptanceCriterion"
+      },
+      "Answer": {
+        "properties": {
+          "callback_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Callback Id"
+          },
+          "action": {
+            "$ref": "#/components/schemas/HumanAction"
+          },
+          "comment": {
+            "type": "string",
+            "maxLength": 20000,
+            "title": "Comment",
+            "default": ""
+          },
+          "target_stage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Stage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "decision": {
+            "type": "string",
+            "maxLength": 20000,
+            "title": "Decision",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "callback_id",
+          "action"
+        ],
+        "title": "Answer",
+        "description": "What a person decided. `callback_id` says which review they were looking at."
+      },
+      "Choice": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Question"
+          },
+          "chosen": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chosen"
+          },
+          "alternatives": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Alternatives",
+            "default": []
+          },
+          "area": {
+            "$ref": "#/components/schemas/ChoiceArea",
+            "default": "unclear"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "question",
+          "chosen",
+          "alternatives",
+          "area"
+        ],
+        "title": "Choice",
+        "description": "A choice an agent made or needs a person to make."
+      },
+      "ChoiceArea": {
+        "type": "string",
+        "enum": [
+          "internal",
+          "stored_data",
+          "public_contract",
+          "security",
+          "new_dependency",
+          "infrastructure",
+          "cost",
+          "test_setup",
+          "unclear"
+        ],
+        "title": "ChoiceArea",
+        "description": "What a choice touches. Everything except INTERNAL is hard to undo."
+      },
+      "CodeChange": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "code.change",
+            "title": "Type",
+            "default": "code.change"
+          },
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Summary"
+          },
+          "tasks": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Tasks"
+          },
+          "stories": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Stories"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/FileContent"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Files"
+          },
+          "new_dependencies": {
+            "items": {
+              "$ref": "#/components/schemas/NewDependency"
+            },
+            "type": "array",
+            "title": "New Dependencies",
+            "default": []
+          },
+          "branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Branch"
+          },
+          "head_commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head Commit"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "schema_version",
+          "summary",
+          "tasks",
+          "stories",
+          "files",
+          "new_dependencies",
+          "branch",
+          "head_commit"
+        ],
+        "title": "CodeChange",
+        "description": "What a coder agent proposes. The workspace turns it into a commit."
+      },
+      "Comment": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Text"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity",
+            "default": "blocking"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text",
+          "location",
+          "severity"
+        ],
+        "title": "Comment"
+      },
+      "Component": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "responsibility": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Responsibility"
+          },
+          "technology": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Technology"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "responsibility",
+          "technology"
+        ],
+        "title": "Component"
+      },
+      "DesignArchitecture": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "design.architecture",
+            "title": "Type",
+            "default": "design.architecture"
+          },
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "context": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Context"
+          },
+          "components": {
+            "items": {
+              "$ref": "#/components/schemas/Component"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Components"
+          },
+          "story_coverage": {
+            "items": {
+              "$ref": "#/components/schemas/StoryCoverage"
+            },
+            "type": "array",
+            "title": "Story Coverage"
+          },
+          "risks": {
+            "items": {
+              "$ref": "#/components/schemas/sf_core__artifacts__Risk"
+            },
+            "type": "array",
+            "title": "Risks",
+            "default": []
+          },
+          "monthly_cost_usd": {
+            "type": "number",
+            "minimum": 0.0,
+            "title": "Monthly Cost Usd"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "schema_version",
+          "context",
+          "components",
+          "story_coverage",
+          "risks",
+          "monthly_cost_usd"
+        ],
+        "title": "DesignArchitecture"
+      },
+      "FeedbackRecord": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "org_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Org Id"
+          },
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Project Id"
+          },
+          "work_item_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Work Item Id"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/Stage"
+          },
+          "attempt": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Attempt"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/GateMode"
+          },
+          "response": {
+            "$ref": "#/components/schemas/HumanResponse"
+          },
+          "self_approved": {
+            "type": "boolean",
+            "title": "Self Approved",
+            "default": false
+          },
+          "ai_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Score"
+          },
+          "decision_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "org_id",
+          "project_id",
+          "work_item_id",
+          "stage",
+          "attempt",
+          "mode",
+          "response",
+          "self_approved",
+          "ai_score",
+          "decision_id",
+          "created_at"
+        ],
+        "title": "FeedbackRecord",
+        "description": "One entry in the Feedback Ledger. Never edited."
+      },
+      "FileContent": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Path"
+          },
+          "content": {
+            "type": "string",
+            "title": "Content"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "path",
+          "content"
+        ],
+        "title": "FileContent"
+      },
+      "Finding": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Key"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Message"
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity",
+            "default": "blocking"
+          },
+          "location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location"
+          },
+          "suggested_fix": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Suggested Fix"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "key",
+          "message",
+          "severity",
+          "location",
+          "suggested_fix"
+        ],
+        "title": "Finding",
+        "description": "A problem. `key` stays the same when the same problem comes back."
+      },
+      "GateMode": {
+        "type": "string",
+        "enum": [
+          "human_approval",
+          "human_on_exception",
+          "automated"
+        ],
+        "title": "GateMode"
+      },
+      "GateSignals": {
+        "properties": {
+          "touched_paths": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Touched Paths",
+            "default": []
+          },
+          "detected_areas": {
+            "items": {
+              "$ref": "#/components/schemas/ChoiceArea"
+            },
+            "type": "array",
+            "title": "Detected Areas",
+            "default": []
+          },
+          "area_details": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "propertyNames": {
+              "$ref": "#/components/schemas/ChoiceArea"
+            },
+            "type": "object",
+            "title": "Area Details",
+            "default": {}
+          },
+          "risk": {
+            "$ref": "#/components/schemas/sf_core__enums__Risk",
+            "default": "low"
+          },
+          "generic_pack": {
+            "type": "boolean",
+            "title": "Generic Pack",
+            "default": false
+          },
+          "first_run_of_agent_version": {
+            "type": "boolean",
+            "title": "First Run Of Agent Version",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "touched_paths",
+          "detected_areas",
+          "area_details",
+          "risk",
+          "generic_pack",
+          "first_run_of_agent_version"
+        ],
+        "title": "GateSignals",
+        "description": "Facts about the work, measured by the factory and not claimed by the agent."
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HumanAction": {
+        "type": "string",
+        "enum": [
+          "approve",
+          "request_changes",
+          "reject",
+          "reroute",
+          "take_over",
+          "decide"
+        ],
+        "title": "HumanAction"
+      },
+      "HumanResponse": {
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/HumanAction"
+          },
+          "user_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "User Id"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Roles",
+            "default": []
+          },
+          "comments": {
+            "items": {
+              "$ref": "#/components/schemas/Comment"
+            },
+            "type": "array",
+            "title": "Comments",
+            "default": []
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "target_stage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Stage"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "action",
+          "user_id",
+          "roles",
+          "comments",
+          "reason",
+          "target_stage",
+          "answer"
+        ],
+        "title": "HumanResponse",
+        "description": "What a person sends back when the pipeline waits for them."
+      },
+      "Info": {
+        "properties": {
+          "demo": {
+            "type": "boolean",
+            "title": "Demo",
+            "description": "A fake AI model with prepared answers. It builds one project"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Models",
+            "description": "The AI models that do the work"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "demo",
+          "models"
+        ],
+        "title": "Info"
+      },
+      "IntakeBrief": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "intake.brief",
+            "title": "Type",
+            "default": "intake.brief"
+          },
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "problem": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Problem"
+          },
+          "goals": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Goals"
+          },
+          "non_goals": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Non Goals",
+            "default": []
+          },
+          "users": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Users",
+            "default": []
+          },
+          "project_type": {
+            "type": "string",
+            "enum": [
+              "web_app",
+              "api",
+              "worker",
+              "library",
+              "cli",
+              "data_pipeline",
+              "other"
+            ],
+            "title": "Project Type"
+          },
+          "open_questions": {
+            "items": {
+              "$ref": "#/components/schemas/OpenQuestion"
+            },
+            "type": "array",
+            "title": "Open Questions",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "schema_version",
+          "problem",
+          "goals",
+          "non_goals",
+          "users",
+          "project_type",
+          "open_questions"
+        ],
+        "title": "IntakeBrief"
+      },
+      "NewDependency": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Name"
+          },
+          "version": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Version"
+          },
+          "licence": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Licence"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "version",
+          "licence"
+        ],
+        "title": "NewDependency"
+      },
+      "NewWorkItem": {
+        "properties": {
+          "request": {
+            "type": "string",
+            "maxLength": 20000,
+            "minLength": 1,
+            "title": "Request"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "request"
+        ],
+        "title": "NewWorkItem"
+      },
+      "OpenQuestion": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Question"
+          },
+          "answer": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer"
+          },
+          "answered_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered By"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "question",
+          "answer",
+          "answered_by"
+        ],
+        "title": "OpenQuestion"
+      },
+      "PlanTask": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Title"
+          },
+          "stories": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Stories"
+          },
+          "depends_on": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Depends On",
+            "default": []
+          },
+          "touches": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Touches"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "stories",
+          "depends_on",
+          "touches"
+        ],
+        "title": "PlanTask"
+      },
+      "PlanTasks": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "plan.tasks",
+            "title": "Type",
+            "default": "plan.tasks"
+          },
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/PlanTask"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Tasks"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "schema_version",
+          "tasks"
+        ],
+        "title": "PlanTasks"
+      },
+      "QualityGoal": {
+        "properties": {
+          "category": {
+            "type": "string",
+            "enum": [
+              "performance",
+              "availability",
+              "security",
+              "privacy",
+              "accessibility",
+              "cost",
+              "other"
+            ],
+            "title": "Category"
+          },
+          "requirement": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Requirement"
+          },
+          "measure": {
+            "type": "string",
+            "title": "Measure"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "category",
+          "requirement",
+          "measure"
+        ],
+        "title": "QualityGoal"
+      },
+      "RequirementsPrd": {
+        "properties": {
+          "type": {
+            "type": "string",
+            "const": "requirements.prd",
+            "title": "Type",
+            "default": "requirements.prd"
+          },
+          "schema_version": {
+            "type": "integer",
+            "const": 1,
+            "title": "Schema Version",
+            "default": 1
+          },
+          "summary": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Summary"
+          },
+          "stories": {
+            "items": {
+              "$ref": "#/components/schemas/Story"
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Stories"
+          },
+          "non_functional": {
+            "items": {
+              "$ref": "#/components/schemas/QualityGoal"
+            },
+            "type": "array",
+            "title": "Non Functional",
+            "default": []
+          },
+          "out_of_scope": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Out Of Scope",
+            "default": []
+          },
+          "assumptions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Assumptions",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "type",
+          "schema_version",
+          "summary",
+          "stories",
+          "non_functional",
+          "out_of_scope",
+          "assumptions"
+        ],
+        "title": "RequirementsPrd"
+      },
+      "ReviewKind": {
+        "type": "string",
+        "enum": [
+          "approval",
+          "question",
+          "stuck"
+        ],
+        "title": "ReviewKind"
+      },
+      "ReviewRequest": {
+        "properties": {
+          "callback_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Callback Id"
+          },
+          "org_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Org Id"
+          },
+          "work_item_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Work Item Id"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/Stage"
+          },
+          "attempt": {
+            "type": "integer",
+            "title": "Attempt"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ReviewKind"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Reason"
+          },
+          "roles": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Roles"
+          },
+          "allowed": {
+            "items": {
+              "$ref": "#/components/schemas/HumanAction"
+            },
+            "type": "array",
+            "title": "Allowed"
+          },
+          "artifact_refs": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Artifact Refs",
+            "default": []
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/Finding"
+            },
+            "type": "array",
+            "title": "Findings",
+            "default": []
+          },
+          "question": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Choice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/Choice"
+            },
+            "type": "array",
+            "title": "Choices",
+            "default": []
+          },
+          "signals": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GateSignals"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ai_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ai Score"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "callback_id",
+          "org_id",
+          "work_item_id",
+          "stage",
+          "attempt",
+          "kind",
+          "reason",
+          "roles",
+          "allowed",
+          "artifact_refs",
+          "findings",
+          "question",
+          "choices",
+          "signals",
+          "ai_score"
+        ],
+        "title": "ReviewRequest",
+        "description": "What a person sees when the pipeline stops for them."
+      },
+      "Severity": {
+        "type": "string",
+        "enum": [
+          "blocking",
+          "non_blocking"
+        ],
+        "title": "Severity"
+      },
+      "Stage": {
+        "type": "string",
+        "enum": [
+          "define",
+          "design",
+          "build",
+          "ship"
+        ],
+        "title": "Stage"
+      },
+      "StageRun": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "org_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Org Id"
+          },
+          "work_item_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Work Item Id"
+          },
+          "stage": {
+            "$ref": "#/components/schemas/Stage"
+          },
+          "attempt": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Attempt",
+            "default": 1
+          },
+          "state": {
+            "$ref": "#/components/schemas/StageRunState",
+            "default": "pending"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "org_id",
+          "work_item_id",
+          "stage",
+          "attempt",
+          "state"
+        ],
+        "title": "StageRun"
+      },
+      "StageRunState": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "running",
+          "checking",
+          "ai_review",
+          "awaiting_human",
+          "rework",
+          "escalated",
+          "failed",
+          "passed",
+          "rerouted",
+          "stopped"
+        ],
+        "title": "StageRunState"
+      },
+      "StoredArtifact": {
+        "properties": {
+          "ref": {
+            "type": "string",
+            "title": "Ref"
+          },
+          "content": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/IntakeBrief"
+              },
+              {
+                "$ref": "#/components/schemas/RequirementsPrd"
+              },
+              {
+                "$ref": "#/components/schemas/DesignArchitecture"
+              },
+              {
+                "$ref": "#/components/schemas/PlanTasks"
+              },
+              {
+                "$ref": "#/components/schemas/CodeChange"
+              }
+            ],
+            "title": "Content",
+            "discriminator": {
+              "propertyName": "type",
+              "mapping": {
+                "code.change": "#/components/schemas/CodeChange",
+                "design.architecture": "#/components/schemas/DesignArchitecture",
+                "intake.brief": "#/components/schemas/IntakeBrief",
+                "plan.tasks": "#/components/schemas/PlanTasks",
+                "requirements.prd": "#/components/schemas/RequirementsPrd"
+              }
+            }
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "ref",
+          "content"
+        ],
+        "title": "StoredArtifact"
+      },
+      "Story": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Id"
+          },
+          "as_a": {
+            "type": "string",
+            "minLength": 1,
+            "title": "As A"
+          },
+          "i_want": {
+            "type": "string",
+            "minLength": 1,
+            "title": "I Want"
+          },
+          "so_that": {
+            "type": "string",
+            "minLength": 1,
+            "title": "So That"
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "must",
+              "should",
+              "could"
+            ],
+            "title": "Priority"
+          },
+          "acceptance_criteria": {
+            "items": {
+              "$ref": "#/components/schemas/AcceptanceCriterion"
+            },
+            "type": "array",
+            "title": "Acceptance Criteria"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "as_a",
+          "i_want",
+          "so_that",
+          "priority",
+          "acceptance_criteria"
+        ],
+        "title": "Story"
+      },
+      "StoryCoverage": {
+        "properties": {
+          "story": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Story"
+          },
+          "components": {
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "type": "array",
+            "minItems": 1,
+            "title": "Components"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "story",
+          "components"
+        ],
+        "title": "StoryCoverage"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "WorkItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "org_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Org Id"
+          },
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Project Id"
+          },
+          "type": {
+            "$ref": "#/components/schemas/WorkItemType"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Title"
+          },
+          "intent": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Intent"
+          },
+          "requested_by": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Requested By"
+          },
+          "state": {
+            "$ref": "#/components/schemas/WorkItemState",
+            "default": "ready"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "id",
+          "org_id",
+          "project_id",
+          "type",
+          "title",
+          "intent",
+          "requested_by",
+          "state",
+          "created_at"
+        ],
+        "title": "WorkItem"
+      },
+      "WorkItemDetail": {
+        "properties": {
+          "summary": {
+            "$ref": "#/components/schemas/WorkItemSummary"
+          },
+          "stage_runs": {
+            "items": {
+              "$ref": "#/components/schemas/StageRun"
+            },
+            "type": "array",
+            "title": "Stage Runs"
+          },
+          "artifacts": {
+            "items": {
+              "$ref": "#/components/schemas/StoredArtifact"
+            },
+            "type": "array",
+            "title": "Artifacts",
+            "description": "The newest of each type, and everything that `review` is about"
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReviewRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "feedback": {
+            "items": {
+              "$ref": "#/components/schemas/FeedbackRecord"
+            },
+            "type": "array",
+            "title": "Feedback"
+          },
+          "timeline": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Timeline"
+          },
+          "location": {
+            "type": "string",
+            "title": "Location",
+            "description": "Where the project and its records are"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "summary",
+          "stage_runs",
+          "artifacts",
+          "review",
+          "feedback",
+          "timeline",
+          "location",
+          "error"
+        ],
+        "title": "WorkItemDetail"
+      },
+      "WorkItemState": {
+        "type": "string",
+        "enum": [
+          "draft",
+          "ready",
+          "in_progress",
+          "blocked",
+          "delivered",
+          "rejected",
+          "cancelled"
+        ],
+        "title": "WorkItemState"
+      },
+      "WorkItemSummary": {
+        "properties": {
+          "item": {
+            "$ref": "#/components/schemas/WorkItem"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Stage"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where it is now, or where it ended"
+          },
+          "needs_you": {
+            "type": "boolean",
+            "title": "Needs You"
+          },
+          "running": {
+            "type": "boolean",
+            "title": "Running"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "item",
+          "stage",
+          "needs_you",
+          "running"
+        ],
+        "title": "WorkItemSummary"
+      },
+      "WorkItemType": {
+        "type": "string",
+        "enum": [
+          "new_project",
+          "feature",
+          "bug",
+          "hotfix"
+        ],
+        "title": "WorkItemType"
+      },
+      "sf_core__artifacts__Risk": {
+        "properties": {
+          "risk": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Risk"
+          },
+          "mitigation": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Mitigation"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "risk",
+          "mitigation"
+        ],
+        "title": "Risk"
+      },
+      "sf_core__enums__Risk": {
+        "type": "string",
+        "enum": [
+          "low",
+          "medium",
+          "high"
+        ],
+        "title": "Risk"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

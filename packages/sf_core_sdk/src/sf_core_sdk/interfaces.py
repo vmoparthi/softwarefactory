@@ -73,6 +73,9 @@ class ArtifactStore(Protocol):
         ...
 
     def load(self, org_id: str, ref: str) -> ArtifactContent: ...
+    def list_refs(self, org_id: str, work_item_id: str) -> list[str]:
+        """Oldest first."""
+        ...
 
 
 class Lease(Model):

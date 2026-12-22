@@ -12,6 +12,7 @@ dependencies = [
     "sf-providers-local",
     "sf-agents",
     "sf-orchestrator",
+    "sf-api",
     "sf-agent-runtime",
     "sf-cli",
     "sf-deploy-aws",
@@ -20,6 +21,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "aws-durable-execution-sdk-python-testing>=1.5,<2",
+    "httpx2",
     "pyright>=1.1.390",
     "pytest>=8.3",
     "pytest-xdist>=3.6",
@@ -41,6 +43,7 @@ sf-providers-agentcore = { workspace = true }
 sf-providers-local = { workspace = true }
 sf-agents = { workspace = true }
 sf-orchestrator = { workspace = true }
+sf-api = { workspace = true }
 sf-agent-runtime = { workspace = true }
 sf-cli = { workspace = true }
 sf-deploy-aws = { workspace = true }
