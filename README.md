@@ -39,6 +39,8 @@ Editable source: [aws-architecture.drawio](docs/diagrams/aws-architecture.drawio
 
 Editable source: [gate-loop.drawio](docs/diagrams/gate-loop.drawio)
 
+**Every box has its own diagram:** see [all diagrams](docs/diagrams/README.md).
+
 ## Documentation
 | Doc | What it covers |
 |---|---|

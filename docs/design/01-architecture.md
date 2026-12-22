@@ -77,6 +77,8 @@ Steps keep their own agent, tools, model and checks. A step has no human gate of
 
 **Operate is not a stage.** It runs all the time: alerts, new vulnerabilities and user feedback go to [intake](10-intake-and-triggers.md) and become new Work Items.
 
+**Pictures of each stage:** [Define](../diagrams/stage-define.svg) · [Design](../diagrams/stage-design.svg) · [Build](../diagrams/stage-build.svg) · [Ship](../diagrams/stage-ship.svg) · [all diagrams](../diagrams/README.md)
+
 ### Shorter paths
 Pipelines are **templates**:
 
