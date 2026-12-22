@@ -37,7 +37,7 @@ You approve each stage in the terminal. The demo creates a tiny Python project i
 
 The demo runs the project's tests directly on your computer. That is fine here, because the code is prepared. If you have [Docker](https://docs.docker.com/get-started/get-docker/), add `--docker` to run them in a sandbox with no network and no access to your files.
 
-**With real AI models:** you need Docker, an AWS sign-in on your computer, and access to the models in Amazon Bedrock. You can use any Bedrock text model that accepts system prompts. Copy [`models.example.yaml`](models.example.yaml) to `models.yaml`, fill in your model ids, and run:
+**With real AI models:** you need Docker, an AWS sign-in on your computer, and access to the models in Amazon Bedrock. You can use any Bedrock text model that accepts system prompts. The [first run guide](docs/guides/first-run.md) explains the setup, step by step. Then run:
 
 ```bash
 uv run sf new "A small library that turns text into a URL slug"
@@ -45,7 +45,7 @@ uv run sf new "A small library that turns text into a URL slug"
 
 Your request and the code go to the models you chose, and AWS charges your account. A run stops at the token limit in `models.yaml`. For now, projects are limited to Python without extra packages.
 
-To see what happened in a run, use the folder the demo printed:
+To see what happened in a run, use the folder the command printed:
 
 ```bash
 uv run sf trace <folder>
@@ -53,7 +53,7 @@ uv run sf trace <folder>
 
 It lists every step with its time, tokens and result, and how long the run waited for a person. The data is in OpenTelemetry format in `traces.jsonl`. It holds no prompts, code, comments or error messages.
 
-**Checks for contributors:** `uv run ruff check .`, `uv run pyright`, `uv run pytest -n auto`.
+**Want to help?** See [CONTRIBUTING](CONTRIBUTING.md).
 
 ## Key ideas
 - **Any project, any cloud.** Stack Packs teach the factory a tech stack; Cloud Packs teach it a deployment target. A generic fallback pack covers everything else.
@@ -63,9 +63,9 @@ It lists every step with its time, tokens and result, and how long the run waite
 - **Python** core, Lambda durable functions for pipelines, Cedar for access policy, MCP for agent tools.
 
 ## Architecture today
-This is what `sf demo` runs. Everything stays on your computer.
+This is what `sf demo` and `sf new` run. With `sf demo` everything stays on your computer. `sf new` also calls models in Amazon Bedrock.
 
-![What runs today on a laptop: you start sf demo, the pipeline runs the stage agents with a fake AI model, the Gate Engine decides, records go to SQLite, and approved code is merged in a local Git repo](docs/diagrams/runs-today.svg)
+![What runs today on a laptop: you start sf demo or sf new, the pipeline runs the stage agents with a fake AI model or Amazon Bedrock, tests run in a Docker sandbox, the Gate Engine decides, records go to SQLite, and approved code is merged in a local Git repo](docs/diagrams/runs-today.svg)
 
 Editable source: [runs-today.drawio](docs/diagrams/runs-today.drawio)
 
@@ -86,6 +86,7 @@ Editable source: [gate-loop.drawio](docs/diagrams/gate-loop.drawio)
 ## Documentation
 | Doc | What it covers |
 |---|---|
+| [First run guide](docs/guides/first-run.md) | Setting up AWS, Docker and models for `sf new` |
 | [Architecture](docs/design/01-architecture.md) | Stages, gates, gate modes, onboarding existing repos |
 | [Platform capabilities](docs/design/02-platform-capabilities.md) | Everything the platform offers |
 | [AWS deployment](docs/design/03-aws-deployment-and-distribution.md) | How it installs and runs on AWS |

@@ -90,6 +90,6 @@ Likelihood/Impact: H/M/L. Pillar numbers refer to [04](04-platform-core.md).
 
 ## 6. Residual risks and open items
 - Prompt injection cannot be fully prevented; the design limits its *blast radius*. Track injection attempts as a metric and red‑team agents every release.
-- Model provider data handling: document Bedrock data handling for customers; the Anthropic API fallback is off by default in Enterprise (pending decision in 04 §7).
+- Model provider data handling: document Bedrock data handling for customers. It is the only model service for now ([ADR-0011](../adr/0011-any-model-through-bedrock.md)).
 - Plan a **red‑team exercise** and external **pen test** before the Marketplace launch (P3).
 - Compliance of the factory itself (SOC 2 for our SaaS) is a P4 item.
