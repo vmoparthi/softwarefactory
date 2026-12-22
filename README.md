@@ -44,7 +44,16 @@ You approve each stage in the terminal. The demo creates a tiny Python project i
 - **Enterprise features included.** SSO, multi‑tenancy, guardrails and compliance are part of the open source edition.
 - **Python** core, Lambda durable functions for pipelines, Cedar for access policy, MCP for agent tools.
 
-## Architecture on AWS
+## Architecture today
+This is what `sf demo` runs. Everything stays on your computer.
+
+![What runs today on a laptop: you start sf demo, the pipeline runs the stage agents with a fake AI model, the Gate Engine decides, records go to SQLite, and approved code is merged in a local Git repo](docs/diagrams/runs-today.svg)
+
+Editable source: [runs-today.drawio](docs/diagrams/runs-today.drawio)
+
+## Target architecture on AWS
+This is the design we are building towards. It isn't built yet.
+
 ![Software Factory on AWS](docs/diagrams/aws-architecture.svg)
 
 Editable source: [aws-architecture.drawio](docs/diagrams/aws-architecture.drawio)
