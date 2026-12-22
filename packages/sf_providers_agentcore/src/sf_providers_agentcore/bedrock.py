@@ -49,6 +49,7 @@ _NOT_SIGNED_IN = (
     TokenRetrievalError,
     UnauthorizedSSOTokenError,
 )
+_MAX_BROKEN = 200  # brackets that start no JSON. More means the model was stuck
 _BAD_TAG = re.compile(r"[^a-zA-Z0-9\s:_@$#=/+,.-]")
 
 
@@ -142,13 +143,14 @@ def find_json(text: str) -> dict[str, object]:
     decoder = json.JSONDecoder(strict=False)  # allows real line breaks inside strings
     best: dict[str, object] = {}
     size = 0
+    broken = 0
     start = text.find("{")
-    while start != -1:
+    while start != -1 and broken < _MAX_BROKEN:
         end = start + 1
         try:
             found, end = decoder.raw_decode(text, start)
         except (ValueError, RecursionError):
-            pass
+            broken += 1
         else:
             if end - start > size:
                 best, size = found, end - start
