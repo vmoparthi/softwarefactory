@@ -1,14 +1,21 @@
 """The `sf` command."""
 
+import secrets
 import shlex
+import socket
 import tempfile
+import time
 import unicodedata
 from importlib.resources import files
 from pathlib import Path
+from threading import Thread
 from typing import Annotated
 
 import typer
+import uvicorn
 import yaml
+from sf_api.app import create_app
+from sf_api.models import Info
 from sf_core.artifacts import CodeChange
 from sf_core.enums import HumanAction, Stage, WorkItemType
 from sf_core.gates import Comment, HumanResponse
@@ -23,10 +30,12 @@ from sf_providers_local.model import FakeModel
 from sf_providers_local.sandbox import DockerSandbox, NoSandbox
 from sf_providers_local.traces import read_spans
 
+from sf_cli.console import ORG, LocalConsole
 from sf_cli.local import TRACES, LocalFactory
 from sf_cli.timeline import timeline
 
 USER = "you"
+WEB = Path(__file__).resolve().parents[3] / "console"
 SANDBOX_RULE = (
     "Rules for this project: Python only. The tests run without a network, and with only the "
     "Python standard library and pytest installed. So don't use other packages."
@@ -64,14 +73,7 @@ def demo(
     traces = _connect_traces(None) if cloudwatch else None
     sandbox = _docker_sandbox() if docker else NoSandbox()
     factory = LocalFactory(folder, FakeModel(demo_answers()), policy, sandbox, remote_traces=traces)
-    item = WorkItem(
-        org_id="local",
-        project_id="demo",
-        type=WorkItemType.NEW_PROJECT,
-        title="Word counter",
-        intent="A small Python library that counts the words in a text.",
-        requested_by=USER,
-    )
+    item = _demo_item()
     typer.echo(f"Work Item: {item.title}\nThe AI model is fake: its answers are prepared.")
     where = "in a Docker sandbox" if docker else "on this computer, without a sandbox"
     typer.echo(f"The project's tests run {where}.\n")
@@ -104,19 +106,113 @@ def new(
     sandbox = _docker_sandbox()
     policy = load_policy(files("sf_cli").joinpath("solo.yaml").read_text())
     factory = LocalFactory(folder, provider, policy, sandbox, remote_traces=traces)
-    item = WorkItem(
-        org_id="local",
+    item = _new_item(request)
+    for tier, choice in settings.models.items():
+        typer.echo(f"{tier.value.title()} model: {choice.id}")
+    typer.echo("Your request and the code go to these models, at the cost of your AWS account.")
+    typer.echo(f"The run stops after {settings.token_limit} tokens.\n")
+    _run(factory, item, folder, yes=False, traces=traces)
+
+
+@app.command()
+def console(
+    models: Annotated[
+        Path | None,
+        typer.Option(help="Use real AI models from this file. This uses your AWS account."),
+    ] = None,
+    folder: Annotated[Path, typer.Option(help="Where to put the projects and records.")] = Path(
+        "sf-console"
+    ),
+    port: Annotated[int, typer.Option(help="The port on this computer.")] = 8700,
+    browser: Annotated[bool, typer.Option(help="Open the browser.")] = True,
+) -> None:
+    """Follow and approve the work in your browser. Runs on this computer only."""
+    if not (WEB / "dist" / "index.html").is_file():
+        typer.echo(
+            f"The web pages aren't built yet. This needs Node.js 22 or newer:\n\n"
+            f"  cd {shlex.quote(str(WEB))}\n  npm ci\n  npm run build",
+            err=True,
+        )
+        raise typer.Exit(2)
+    try:
+        listener = socket.create_server(("127.0.0.1", port))
+    except (OSError, OverflowError):
+        typer.echo(f"Port {port} can't be used. Choose another one with --port.", err=True)
+        raise typer.Exit(2) from None
+    policy = load_policy(files("sf_cli").joinpath("solo.yaml").read_text())
+    if models is None:
+        sandbox = NoSandbox()
+        info = Info(demo=True, models=["Fake model with prepared answers"])
+        create_item, connect = _demo, lambda: FakeModel(demo_answers())
+    else:
+        try:
+            settings = load_settings(models)
+            settings.connect()  # a wrong setup fails here, and not in the first run
+        except (ValueError, ModelFailed) as error:
+            typer.echo(safe_lines(str(error)), err=True)
+            raise typer.Exit(2) from None
+        sandbox = _docker_sandbox()
+        used = [f"{tier.value}: {choice.id}" for tier, choice in settings.models.items()]
+        info = Info(demo=False, models=used)
+        # Connected again for every run, so each has its own token limit.
+        create_item, connect = _new_item, settings.connect
+    try:
+        runs = LocalConsole(
+            folder,
+            info,
+            create_item,
+            lambda place: LocalFactory(place, connect(), policy, sandbox),
+        )
+    except ValueError as error:
+        typer.echo(safe(str(error)), err=True)
+        raise typer.Exit(2) from None
+    key = secrets.token_urlsafe(32)
+    api = create_app(runs, key, ["127.0.0.1", "localhost"], WEB / "dist")
+    server = uvicorn.Server(uvicorn.Config(api, log_level="warning", access_log=False))
+    # Browsers never send the part after #, so the key can't end up in a log.
+    link = f"http://127.0.0.1:{port}/#key={key}"
+    Thread(target=_announce, args=(server, link, folder, browser), daemon=True).start()
+    try:
+        server.run(sockets=[listener])
+    finally:
+        runs.close()
+
+
+def _announce(server: uvicorn.Server, link: str, folder: Path, browser: bool) -> None:
+    while not server.started:
+        time.sleep(0.05)
+    typer.echo(f"Console:  {link}")
+    typer.echo("The link holds a key: whoever has it can approve work. It works until you stop.")
+    typer.echo(f"Projects: {folder.resolve()}")
+    typer.echo("Press Ctrl+C to stop. Work that isn't finished then has to start again.")
+    if browser:
+        typer.launch(link)
+
+
+def _demo(_: str) -> WorkItem:
+    return _demo_item()
+
+
+def _demo_item() -> WorkItem:
+    return WorkItem(
+        org_id=ORG,
+        project_id="demo",
+        type=WorkItemType.NEW_PROJECT,
+        title="Word counter",
+        intent="A small Python library that counts the words in a text.",
+        requested_by=USER,
+    )
+
+
+def _new_item(request: str) -> WorkItem:
+    return WorkItem(
+        org_id=ORG,
         project_id="project",
         type=WorkItemType.NEW_PROJECT,
         title=request.strip().splitlines()[0][:80],
         intent=f"{request.strip()}\n\n{SANDBOX_RULE}",
         requested_by=USER,
     )
-    for tier, choice in settings.models.items():
-        typer.echo(f"{tier.value.title()} model: {choice.id}")
-    typer.echo("Your request and the code go to these models, at the cost of your AWS account.")
-    typer.echo(f"The run stops after {settings.token_limit} tokens.\n")
-    _run(factory, item, folder, yes=False, traces=traces)
 
 
 def _check_empty(folder: Path) -> None:

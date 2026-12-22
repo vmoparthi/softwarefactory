@@ -34,6 +34,22 @@ jobs:
       - run: uv run --no-sync pytest -n auto
       - run: uv run --no-sync sf demo --yes --docker
 
+  console:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: console
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm ci
+      - run: npm run types
+      - run: git diff --exit-code src/schema.d.ts # must match openapi.json
+      - run: npm test
+      - run: npm run build
+
   image:
     runs-on: ubuntu-24.04-arm # AgentCore Runtime uses ARM by default
     timeout-minutes: 10

@@ -12,7 +12,11 @@ NonEmpty = Annotated[str, Field(min_length=1)]
 class Model(BaseModel):
     """Immutable, and rejects unknown fields so bad agent output fails early."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid")
+    model_config = ConfigDict(
+        frozen=True,
+        extra="forbid",
+        json_schema_serialization_defaults_required=True,  # what we send always has every field
+    )
 
 
 def new_id() -> str:

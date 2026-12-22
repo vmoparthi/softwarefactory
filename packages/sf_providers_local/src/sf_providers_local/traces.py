@@ -63,6 +63,7 @@ class SavedSpan(BaseModel):
 
 
 def read_spans(path: Path) -> list[SavedSpan]:
-    """In the order they started."""
-    lines = path.read_text(encoding="utf-8").splitlines()
+    """In the order they started. Leaves out a last line that is still being written."""
+    text = path.read_text(encoding="utf-8")
+    lines = text[: text.rfind("\n") + 1].splitlines()
     return sorted(map(SavedSpan.model_validate_json, lines), key=lambda span: span.start_time)

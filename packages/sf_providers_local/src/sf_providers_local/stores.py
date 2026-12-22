@@ -240,6 +240,13 @@ class SqliteStore:
             raise NotFound(f"Artifact {ref}")
         return artifact_adapter.validate_json(bodies[0])
 
+    def list_refs(self, org_id: str, work_item_id: str) -> list[str]:
+        return self._bodies(
+            "SELECT ref FROM artifacts WHERE org_id = ? AND work_item_id = ? ORDER BY rowid",
+            org_id,
+            work_item_id,
+        )
+
     # LockStore
 
     def acquire(self, name: str, owner: str, ttl: timedelta) -> Lease | None:

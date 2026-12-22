@@ -37,3 +37,7 @@ cdk.context.json
 .DS_Store
 .idea/
 .vscode/
+
+# Projects made with `sf console` and `sf new`
+sf-console/
+sf-project/

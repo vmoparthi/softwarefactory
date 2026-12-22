@@ -97,4 +97,11 @@ def test_the_image_gets_code_only(made: Any) -> None:
         "cli",
         "deploy",
     }
-    assert not [p for p in files if "tests" in p.parts or p.name.startswith((".env", "models"))]
+    assert not [
+        p
+        for p in files
+        if "tests" in p.parts
+        or p.name.startswith(".env")
+        or p.suffix == ".key"
+        or p.name == "models.yaml"
+    ]
