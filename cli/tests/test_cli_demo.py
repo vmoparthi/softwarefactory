@@ -1,9 +1,15 @@
 """The demo from start to end, with a real Git repo and the fake model."""
 
 import subprocess
+from importlib.resources import files
 from pathlib import Path
 
+import pytest
+from sf_cli.local import LocalFactory
 from sf_cli.main import app, safe
+from sf_core_sdk.interfaces import ModelRequest, ModelResponse
+from sf_gate_engine import load_policy
+from sf_providers_local.sandbox import NoSandbox
 from typer.testing import CliRunner
 
 
@@ -93,3 +99,23 @@ def test_trace_without_a_run_says_so(tmp_path: Path) -> None:
     result = CliRunner().invoke(app, ["trace", str(tmp_path)])
     assert result.exit_code == 2
     assert "No readable traces" in result.output
+
+
+def test_docker_is_needed_for_the_docker_option(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PATH", str(tmp_path))
+    result = CliRunner().invoke(app, ["demo", "--docker", "--folder", str(tmp_path / "demo")])
+    assert result.exit_code == 1
+    assert "Docker isn't installed" in result.output
+    assert not (tmp_path / "demo").exists()
+
+
+def test_a_real_model_is_refused_without_a_sandbox(tmp_path: Path) -> None:
+    class RealModel:
+        def complete(self, request: ModelRequest) -> ModelResponse:
+            raise NotImplementedError
+
+    policy = load_policy(files("sf_cli").joinpath("solo.yaml").read_text())
+    with pytest.raises(ValueError, match="needs a sandbox"):
+        LocalFactory(tmp_path / "demo", RealModel(), policy, NoSandbox())

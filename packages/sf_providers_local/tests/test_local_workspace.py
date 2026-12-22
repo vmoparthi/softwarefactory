@@ -5,7 +5,8 @@ from pathlib import Path
 import pytest
 from sf_core.artifacts import CodeChange, FileContent
 from sf_core.gates import CheckResult
-from sf_core_sdk.interfaces import Conflict
+from sf_core_sdk.interfaces import Conflict, Sandbox, SandboxUnavailable
+from sf_providers_local.sandbox import DockerSandbox, NoSandbox
 from sf_providers_local.workspace import LocalGitWorkspace
 
 PASSING = {"tests/test_ok.py": "def test_ok():\n    assert True\n"}
@@ -39,7 +40,27 @@ def repo(tmp_path: Path) -> Path:
 
 @pytest.fixture
 def workspace(repo: Path) -> LocalGitWorkspace:
-    return LocalGitWorkspace(repo, test_timeout_seconds=30)
+    return LocalGitWorkspace(repo, NoSandbox(), test_timeout_seconds=30)
+
+
+@pytest.fixture(params=["none", "docker"])
+def sandbox(request: pytest.FixtureRequest) -> Sandbox:
+    """Both must give the same results. Docker is skipped where it's missing, but never in CI."""
+    if request.param == "none":
+        return NoSandbox()
+    docker = DockerSandbox()
+    try:
+        docker.prepare()
+    except SandboxUnavailable as error:
+        if os.environ.get("CI"):
+            raise
+        pytest.skip(str(error))
+    return docker
+
+
+@pytest.fixture
+def checker(repo: Path, sandbox: Sandbox) -> LocalGitWorkspace:
+    return LocalGitWorkspace(repo, sandbox, test_timeout_seconds=30)
 
 
 @pytest.fixture(scope="module")
@@ -64,7 +85,7 @@ def test_creates_a_repo_with_one_empty_commit(workspace: LocalGitWorkspace, repo
     before = git(repo, "rev-parse", "main")
     assert git(repo, "rev-list", "--count", "main").strip() == "1"
     assert files_in(repo, "main") == []
-    LocalGitWorkspace(repo)
+    LocalGitWorkspace(repo, NoSandbox())
     assert git(repo, "rev-parse", "main") == before
 
 
@@ -73,7 +94,7 @@ def test_refuses_a_repo_without_main(repo: Path) -> None:
     git(repo, "init", "-b", "trunk")
     git(repo, "commit", "--allow-empty", "-m", "First")
     with pytest.raises(ValueError, match="no main branch"):
-        LocalGitWorkspace(repo)
+        LocalGitWorkspace(repo, NoSandbox())
 
 
 # commit
@@ -158,7 +179,9 @@ def test_ignores_the_users_config_hooks_and_signing(
 )
 def test_unsafe_paths_are_refused(untouched: Path, path: str) -> None:
     with pytest.raises(ValueError, match="Unsafe path"):
-        LocalGitWorkspace(untouched).commit("w-1", change({"fine.txt": "ok", path: "evil"}))
+        LocalGitWorkspace(untouched, NoSandbox()).commit(
+            "w-1", change({"fine.txt": "ok", path: "evil"})
+        )
     assert git(untouched, "branch", "--list", "wi/*") == ""
 
 
@@ -190,7 +213,7 @@ def test_a_file_cannot_also_be_a_folder(workspace: LocalGitWorkspace) -> None:
 )
 def test_unsafe_work_item_ids_are_refused(untouched: Path, work_item_id: str) -> None:
     with pytest.raises(ValueError, match="Unsafe Work Item id"):
-        LocalGitWorkspace(untouched).commit(work_item_id, change({"a.txt": "one"}))
+        LocalGitWorkspace(untouched, NoSandbox()).commit(work_item_id, change({"a.txt": "one"}))
 
 
 def test_commit_stores_the_exact_bytes(workspace: LocalGitWorkspace, repo: Path) -> None:
@@ -246,38 +269,38 @@ def test_unchanged_files_and_file_modes_are_kept(workspace: LocalGitWorkspace, r
 # run_checks
 
 
-def test_checks_run_on_exactly_the_given_commit(workspace: LocalGitWorkspace) -> None:
-    good = workspace.commit("w-1", change(PASSING))
-    workspace.commit("w-1", change({"broken.py": "def ("}))
-    assert all(result.passed for result in workspace.run_checks(good))
+def test_checks_run_on_exactly_the_given_commit(checker: LocalGitWorkspace) -> None:
+    good = checker.commit("w-1", change(PASSING))
+    checker.commit("w-1", change({"broken.py": "def ("}))
+    assert all(result.passed for result in checker.run_checks(good))
 
 
-def test_a_made_up_commit_is_refused(workspace: LocalGitWorkspace) -> None:
+def test_a_made_up_commit_is_refused(checker: LocalGitWorkspace) -> None:
     made_up = change(PASSING).model_copy(update={"branch": "wi/w-1", "head_commit": "--help"})
     for bad in (change(PASSING), made_up):
         with pytest.raises(ValueError, match="no valid branch"):
-            workspace.run_checks(bad)
+            checker.run_checks(bad)
         with pytest.raises(ValueError, match="no valid branch"):
-            workspace.merge(bad)
+            checker.merge(bad)
 
 
-def test_broken_python_fails_the_code_check(workspace: LocalGitWorkspace) -> None:
-    result = check(workspace, {**PASSING, "pkg/broken.py": "x = 1\ndef (\n"})["code"]
+def test_broken_python_fails_the_code_check(checker: LocalGitWorkspace) -> None:
+    result = check(checker, {**PASSING, "pkg/broken.py": "x = 1\ndef (\n"})["code"]
     assert keys(result) == ["code:pkg/broken.py"]
     assert result.findings[0].location == "pkg/broken.py:2"
 
 
-def test_failing_tests_have_stable_keys(workspace: LocalGitWorkspace) -> None:
+def test_failing_tests_have_stable_keys(checker: LocalGitWorkspace) -> None:
     files = {
         "tests/test_x.py": "import os\n\n\ndef test_y():\n    assert os.getcwd() == 'a - b'\n",
         "tests/test_z.py": "import missing_module\n",
     }
-    result = check(workspace, files)["tests"]
+    result = check(checker, files)["tests"]
     # A collection error stops the run, so the failing test only shows up without it.
     assert keys(result) == ["tests:tests/test_z.py"]
 
     del files["tests/test_z.py"]
-    first, second = check(workspace, files)["tests"], check(workspace, files)["tests"]
+    first, second = check(checker, files)["tests"], check(checker, files)["tests"]
     assert not first.passed
     assert keys(first) == keys(second) == ["tests:tests/test_x.py::test_y"]
     assert "sf-checks-" not in first.model_dump_json()
@@ -306,23 +329,23 @@ FAILING = "def test_ok(): pass\n\n\ndef test_bad():\n    assert False\n"
     ],
 )
 def test_the_repo_cannot_hide_a_failing_test(
-    workspace: LocalGitWorkspace, tricks: dict[str, str]
+    checker: LocalGitWorkspace, tricks: dict[str, str]
 ) -> None:
-    result = check(workspace, {"tests/test_x.py": "import random\n" + FAILING, **tricks})["tests"]
+    result = check(checker, {"tests/test_x.py": "import random\n" + FAILING, **tricks})["tests"]
     assert not result.passed
     assert keys(result) == ["tests:tests/test_x.py::test_bad"]
     assert result.evidence == ["tests/test_x.py::test_ok"]
 
 
 @pytest.mark.parametrize("path", ["conftest.py", "tests/test_a.py"])
-def test_stopping_pytest_early_fails(workspace: LocalGitWorkspace, path: str) -> None:
+def test_stopping_pytest_early_fails(checker: LocalGitWorkspace, path: str) -> None:
     files = {"tests/test_x.py": FAILING, path: "import os\nos._exit(0)\n"}
-    result = check(workspace, files)["tests"]
+    result = check(checker, files)["tests"]
     assert keys(result) == ["tests:no-report"]
     assert result.evidence == []
 
 
-def test_evidence_names_every_passed_test(workspace: LocalGitWorkspace) -> None:
+def test_evidence_names_every_passed_test(checker: LocalGitWorkspace) -> None:
     code = """import pytest
 
 
@@ -333,7 +356,7 @@ class TestGroup:
 @pytest.mark.parametrize("value", ["a.b", "c::d/e"])
 def test_values(value): ...
 """
-    result = check(workspace, {"tests/unit/test_x.py": code})["tests"]
+    result = check(checker, {"tests/unit/test_x.py": code})["tests"]
     assert result.passed
     assert result.evidence == [
         "tests/unit/test_x.py::TestGroup::test_in_class",
@@ -342,37 +365,37 @@ def test_values(value): ...
     ]
 
 
-def test_evidence_does_not_guess_between_files(workspace: LocalGitWorkspace) -> None:
+def test_evidence_does_not_guess_between_files(checker: LocalGitWorkspace) -> None:
     files = {**PASSING, "tests.test_ok.py": ""}
-    assert check(workspace, files)["tests"].evidence == ["unclear: tests.test_ok::test_ok"]
+    assert check(checker, files)["tests"].evidence == ["unclear: tests.test_ok::test_ok"]
 
 
-def test_checks_see_the_exact_bytes(workspace: LocalGitWorkspace) -> None:
+def test_checks_see_the_exact_bytes(checker: LocalGitWorkspace) -> None:
     code = "from pathlib import Path\n\n\ndef test_bytes():\n"
     code += "    assert Path('a.txt').read_bytes() == b'one\\n'\n"
     files = {"tests/test_x.py": code, "a.txt": "one\n", ".gitattributes": "a.txt eol=crlf\n"}
-    assert check(workspace, files)["tests"].passed
+    assert check(checker, files)["tests"].passed
 
 
-def test_a_skipped_test_fails(workspace: LocalGitWorkspace) -> None:
+def test_a_skipped_test_fails(checker: LocalGitWorkspace) -> None:
     code = "import pytest\n\n\n@pytest.mark.skip(reason='later')\ndef test_y(): ...\n"
-    result = check(workspace, {**PASSING, "tests/test_skip.py": code})["tests"]
+    result = check(checker, {**PASSING, "tests/test_skip.py": code})["tests"]
     assert keys(result) == ["tests:skipped:tests/test_skip.py::test_y"]
     assert result.evidence == ["tests/test_ok.py::test_ok"]
 
 
-def test_no_tests_fails(workspace: LocalGitWorkspace) -> None:
-    assert keys(check(workspace, {"a.py": "x = 1\n"})["tests"]) == ["tests:none-collected"]
+def test_no_tests_fails(checker: LocalGitWorkspace) -> None:
+    assert keys(check(checker, {"a.py": "x = 1\n"})["tests"]) == ["tests:none-collected"]
 
 
-def test_broken_pytest_setup_is_reported(workspace: LocalGitWorkspace) -> None:
-    result = check(workspace, {**PASSING, "conftest.py": "raise RuntimeError('oops')\n"})["tests"]
+def test_broken_pytest_setup_is_reported(checker: LocalGitWorkspace) -> None:
+    result = check(checker, {**PASSING, "conftest.py": "raise RuntimeError('oops')\n"})["tests"]
     assert len(result.findings) == 1
     assert "oops" in result.findings[0].message
 
 
-def test_slow_tests_and_their_children_are_stopped(repo: Path) -> None:
-    workspace = LocalGitWorkspace(repo, test_timeout_seconds=2)
+def test_slow_tests_and_their_children_are_stopped(repo: Path, sandbox: Sandbox) -> None:
+    workspace = LocalGitWorkspace(repo, sandbox, test_timeout_seconds=2)
     slow = (
         "import subprocess, time\n\n\ndef test_slow():\n"
         "    subprocess.Popen(['sleep', '60'])\n    time.sleep(60)\n"
@@ -381,7 +404,7 @@ def test_slow_tests_and_their_children_are_stopped(repo: Path) -> None:
 
 
 def test_the_environment_does_not_leak(
-    workspace: LocalGitWorkspace, monkeypatch: pytest.MonkeyPatch
+    checker: LocalGitWorkspace, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "not-a-real-secret")
     source = f"""import os
@@ -394,11 +417,11 @@ def test_env():
     names = {{name for name in os.environ if not name.startswith(own)}}
     assert names == {{"PATH", "HOME", "LANG"}}
 """
-    result = check(workspace, {"tests/test_env.py": source})["tests"]
+    result = check(checker, {"tests/test_env.py": source})["tests"]
     assert result.passed, result.findings
 
 
-def test_secrets_are_found_but_not_repeated(workspace: LocalGitWorkspace) -> None:
+def test_secrets_are_found_but_not_repeated(checker: LocalGitWorkspace) -> None:
     # Joined here, so this file doesn't look like it holds secrets.
     secrets = {
         "aws-access-key-id:conf/aws.txt": "AKIA" + "A1B2" * 4,
@@ -409,7 +432,7 @@ def test_secrets_are_found_but_not_repeated(workspace: LocalGitWorkspace) -> Non
     }
     files = {key.partition(":")[2]: f"key={secret}\n" for key, secret in secrets.items()}
     # .gitattributes must not be able to hide a file from the checks.
-    result = check(workspace, {**files, ".gitattributes": "conf export-ignore\n"})["security"]
+    result = check(checker, {**files, ".gitattributes": "conf export-ignore\n"})["security"]
     assert sorted(keys(result)) == [f"security:{key}" for key in sorted(secrets)]
     assert not any(secret in result.model_dump_json() for secret in secrets.values())
 
