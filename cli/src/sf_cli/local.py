@@ -12,10 +12,14 @@ from sf_core.enums import PolicyProfile
 from sf_core.gates import HumanResponse
 from sf_core.work import WorkItem
 from sf_core_sdk.interfaces import ModelProvider
+from sf_core_sdk.telemetry import SCOPE, create_tracer_provider
 from sf_gate_engine import GatePolicy
 from sf_orchestrator import ReviewRequest, Services, StartEvent, create_handler
 from sf_providers_local.stores import SqliteStore
+from sf_providers_local.traces import FileExporter
 from sf_providers_local.workspace import LocalGitWorkspace
+
+TRACES = "traces.jsonl"
 
 type Answer = Callable[[ReviewRequest], HumanResponse]
 
@@ -43,15 +47,17 @@ class LocalFactory:
         self.repo = folder / "project"
         self.desk = QueueDesk()
         workspace = LocalGitWorkspace(self.repo)
+        tracing = create_tracer_provider(FileExporter(folder / TRACES))
         self.services = Services(
             records=self.store,
             ledger=self.store,
             artifacts=self.store,
             workspace=workspace,
-            team=StageTeam(models, workspace),
+            team=StageTeam(models, workspace, tracing.get_tracer(SCOPE)),
             desk=self.desk,
             policy=policy,
             profile=profile,
+            tracer_provider=tracing,
         )
 
     def run(self, item: WorkItem, answer: Answer, timeout: int = 3600) -> WorkItem:

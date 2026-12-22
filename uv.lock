@@ -45,6 +45,25 @@ wheels = [
 ]
 
 [[package]]
+name = "aws-durable-execution-sdk-python-otel"
+version = "2.1.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "aws-durable-execution-sdk-python" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/a2/c3/05940a2a2435596a1f65bd9a26712828a3b6682fc2af5cd0e9c79898dd93/aws_durable_execution_sdk_python_otel-2.1.1.tar.gz", hash = "sha256:8c83b44cdf14b7cb2e37dcc0e58d6048e84837eb3f8564b8012ab9429b0e6553", size = 148367, upload-time = "2026-12-17T19:50:49.809Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/bc/4c/fa3a89a93d137ebfb2b9adaa7eeb413980f4303367286ac9346abea37f97/aws_durable_execution_sdk_python_otel-2.1.1-py3-none-any.whl", hash = "sha256:d10fbffb8125886595d023154da2bc534ce02e26ef5e33c5bfe9326cb3930dd8", size = 66311, upload-time = "2026-12-17T19:50:48.06Z" },
+]
+
+[package.optional-dependencies]
+standalone = [
+    { name = "opentelemetry-api" },
+    { name = "opentelemetry-propagator-aws-xray" },
+    { name = "opentelemetry-sdk" },
+]
+
+[[package]]
 name = "aws-durable-execution-sdk-python-testing"
 version = "1.5.0"
 source = { registry = "https://pypi.org/simple" }
@@ -149,6 +168,57 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/e6/99/d27cfc9518f49e4cbc25c683ec7cf8704a9d31311341c291c0e78ddf791b/nodeenv-1.12.0.tar.gz", hash = "sha256:4ea7f88339310afebc3253f2c7a91b94bacf97d73a36a5c108962abdfaca501e", size = 131292, upload-time = "2026-10-31T19:03:18.847Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/2d/6a/8a9ac7d5e2f7cf53c459bfef90ebc17a2f8cd54b665af96799d4c534840e/nodeenv-1.12.0-py3-none-any.whl", hash = "sha256:80644d65c10cc2be12e3e4b54b3367ff288c7ad24ae75c2dcc65454fc7449d4d", size = 39442, upload-time = "2026-10-31T19:03:17.427Z" },
+]
+
+[[package]]
+name = "opentelemetry-api"
+version = "1.46.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/ce/34/4c10355ecd42186c1b6585ec1bb8515e7ea2b62aa271664feb60f723e9e1/opentelemetry_api-1.46.2.tar.gz", hash = "sha256:8d740299afccbd592fce4e3b37cb48f5f4719ed1ace5415b6e5db9654725ad16", size = 86882, upload-time = "2026-12-17T10:11:16.518Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/df/7a/5fb1f2575720f2eede57a24fa0b30a44b12e38d3ca1ca1268a4df2b6475b/opentelemetry_api-1.46.2-py3-none-any.whl", hash = "sha256:fabde235081afc2c5a5203d5df75e15297720295c423a6258ac729b60d6ac15e", size = 66146, upload-time = "2026-12-17T10:10:55.957Z" },
+]
+
+[[package]]
+name = "opentelemetry-propagator-aws-xray"
+version = "1.0.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "opentelemetry-api" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/f4/31/40004e9e55b1e5694ef3a7526f0b7637df44196fc68a8b7d248a3684680f/opentelemetry_propagator_aws_xray-1.0.2.tar.gz", hash = "sha256:6b2cee5479d2ef0172307b66ed2ed151f598a0fd29b3c01133ac87ca06326260", size = 10994, upload-time = "2024-08-05T17:45:57.601Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ea/89/849a0847871fd9745315896ad9e23d6479db84d90b8b36c4c26dc46e92b8/opentelemetry_propagator_aws_xray-1.0.2-py3-none-any.whl", hash = "sha256:1c99181ee228e99bddb638a0c911a297fa21f1c3a0af951f841e79919b5f1934", size = 10856, upload-time = "2024-08-05T17:45:56.492Z" },
+]
+
+[[package]]
+name = "opentelemetry-sdk"
+version = "1.46.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "opentelemetry-api" },
+    { name = "opentelemetry-semantic-conventions" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/9a/cc/44fc87fca6fb42087e4897e5cffa5064277b838b55e66a7cf1c6c9ccef0b/opentelemetry_sdk-1.46.2.tar.gz", hash = "sha256:b7d4f1089b9ffcd76a786c3531a9b781bfa546204828fb154d6b5900bf62c8da", size = 237381, upload-time = "2026-12-17T10:11:28.888Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/d6/c7/68a49e841ce753490b6ce27f3d7ff4d7826cbf720bc41207d5e6c6f097c9/opentelemetry_sdk-1.46.2-py3-none-any.whl", hash = "sha256:97eb8db96090b74ef5532ffff5fa3af44ab2ff1bdf5406dca74940b499860af6", size = 143543, upload-time = "2026-12-17T10:11:13.707Z" },
+]
+
+[[package]]
+name = "opentelemetry-semantic-conventions"
+version = "0.67b2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "opentelemetry-api" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/c7/23/48b8eaade2d11e6e72631fa1c6fec657fb9599a31336e6e6b7585d08a7b7/opentelemetry_semantic_conventions-0.67b2.tar.gz", hash = "sha256:cdde2abfd9599c97a4bcf297a1554806e5b006f86e5213897ec6c14505bc4f90", size = 163098, upload-time = "2026-12-17T10:11:29.694Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/2b/49/509e73f2c0836283e7b10257b5d1bc700e932b0ed6cf260db4586509bc1d/opentelemetry_semantic_conventions-0.67b2-py3-none-any.whl", hash = "sha256:aae493a3c8c5947a905bc4ed4983b2a38d149f312e5cf43098bb697abcb3d8c5", size = 223063, upload-time = "2026-12-17T10:11:14.784Z" },
 ]
 
 [[package]]
@@ -476,12 +546,14 @@ name = "sf-agents"
 version = "0.0.1"
 source = { editable = "packages/sf_agents" }
 dependencies = [
+    { name = "opentelemetry-api" },
     { name = "sf-core" },
     { name = "sf-core-sdk" },
 ]
 
 [package.metadata]
 requires-dist = [
+    { name = "opentelemetry-api", specifier = ">=1.40,<2" },
     { name = "sf-core", editable = "packages/sf_core" },
     { name = "sf-core-sdk", editable = "packages/sf_core_sdk" },
 ]
@@ -531,6 +603,7 @@ name = "sf-core-sdk"
 version = "0.0.1"
 source = { editable = "packages/sf_core_sdk" }
 dependencies = [
+    { name = "opentelemetry-sdk" },
     { name = "sf-core" },
 ]
 
@@ -541,6 +614,7 @@ testing = [
 
 [package.metadata]
 requires-dist = [
+    { name = "opentelemetry-sdk", specifier = ">=1.40,<2" },
     { name = "pytest", marker = "extra == 'testing'", specifier = ">=8.3" },
     { name = "sf-core", editable = "packages/sf_core" },
 ]
@@ -567,6 +641,8 @@ version = "0.0.1"
 source = { editable = "services/orchestrator" }
 dependencies = [
     { name = "aws-durable-execution-sdk-python" },
+    { name = "aws-durable-execution-sdk-python-otel", extra = ["standalone"] },
+    { name = "opentelemetry-sdk" },
     { name = "sf-core" },
     { name = "sf-core-sdk" },
     { name = "sf-gate-engine" },
@@ -575,6 +651,8 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "aws-durable-execution-sdk-python", specifier = ">=3.2,<4" },
+    { name = "aws-durable-execution-sdk-python-otel", extras = ["standalone"], specifier = ">=2.1,<3" },
+    { name = "opentelemetry-sdk", specifier = ">=1.40,<2" },
     { name = "sf-core", editable = "packages/sf_core" },
     { name = "sf-core-sdk", editable = "packages/sf_core_sdk" },
     { name = "sf-gate-engine", editable = "packages/sf_gate_engine" },
@@ -585,6 +663,7 @@ name = "sf-providers-local"
 version = "0.0.1"
 source = { editable = "packages/sf_providers_local" }
 dependencies = [
+    { name = "opentelemetry-sdk" },
     { name = "pytest" },
     { name = "sf-core" },
     { name = "sf-core-sdk" },
@@ -592,6 +671,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "opentelemetry-sdk", specifier = ">=1.40,<2" },
     { name = "pytest", specifier = ">=8.3" },
     { name = "sf-core", editable = "packages/sf_core" },
     { name = "sf-core-sdk", editable = "packages/sf_core_sdk" },

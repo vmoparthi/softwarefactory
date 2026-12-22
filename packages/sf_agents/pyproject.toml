@@ -4,7 +4,7 @@ version = "0.0.1"
 description = "Stage agents, checks and the AI reviewer"
 requires-python = ">=3.12"
 license = "Apache-2.0"
-dependencies = ["sf-core", "sf-core-sdk"]
+dependencies = ["opentelemetry-api>=1.40,<2", "sf-core", "sf-core-sdk"]
 
 [tool.uv.sources]
 sf-core = { workspace = true }

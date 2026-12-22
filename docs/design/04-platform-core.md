@@ -260,12 +260,23 @@ Availability and limits of AgentCore Evaluations are checked in the spike (Q14).
 | Signal | Design |
 |---|---|
 | Traces | OpenTelemetry with GenAI semantic conventions; one trace per Work Item spanning API → durable execution → Runtime session → model calls → tool calls |
+| Private by default | Traces hold names, timings, token counts, scores and results. They never hold prompts, answers, code, file paths, comments or error messages |
 | Agent run replay | Full timeline: context manifest, model turns, tool calls, outputs |
 | Metrics | Stage lead time, gate first‑pass rate, human wait time, rework loops, token usage, cache hit rate, tool error rate, DORA metrics |
 | Logs | Structured, secrets redacted |
 | Cost attribution | Every model call, Runtime session, tool call and build tagged `org/project/workitem/stage`; AWS cost allocation tags + CUR for infrastructure |
 | Budgets | Per org, project and Work Item; soft alerts and hard stops enforced at the Model Gateway and Runtime launcher |
 | Dashboards | CloudWatch GenAI observability + factory Console |
+
+**Built so far (P1, local):**
+- The pipeline uses the official OpenTelemetry plugin for the durable execution SDK. It keeps one trace per run, also across long waits, and replays add no extra steps.
+- If a Work Item is stopped and started again, that is a new run with its own trace. `sf.work_item` is on every step, so the runs can be found together.
+- Steps carry org, project, Work Item, stage, try, check results, review score and gate verdict. Model calls carry the task, model and tokens, with the GenAI names.
+- `PrivateExporter` in `sf_core_sdk.telemetry` removes error messages and stack traces before anything is saved. **Every exporter must be wrapped in it**, also on AWS.
+- A failing exporter never stops the pipeline.
+- Locally, spans go to `traces.jsonl`, and `sf trace` shows them. Sending them to CloudWatch comes with the `agentcore` flavor.
+
+**Not built yet:** metrics, cost in money, budgets, agent run replay and dashboards.
 
 ### 3.12 Events & Integration
 - Every state change emits a platform event (list in 02 §5).
@@ -372,8 +383,7 @@ class IdentityProvider(Protocol):
 class PolicyEngine(Protocol):
     async def authorize(self, req: AuthzRequest) -> Decision: ...               # Cedar
 
-class TelemetrySink(Protocol):
-    async def export(self, spans: list[Span], metrics: list[Metric]) -> None: ...
+# Telemetry has no interface of our own: a provider is an OpenTelemetry SpanExporter (3.11).
 
 class EventBus(Protocol):
     async def publish(self, event: PlatformEvent) -> None: ...

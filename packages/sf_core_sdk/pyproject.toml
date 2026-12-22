@@ -4,7 +4,7 @@ version = "0.0.1"
 description = "Provider interfaces and their conformance tests"
 requires-python = ">=3.12"
 license = "Apache-2.0"
-dependencies = ["sf-core"]
+dependencies = ["opentelemetry-sdk>=1.40,<2", "sf-core"]
 
 [project.optional-dependencies]
 testing = ["pytest>=8.3"]

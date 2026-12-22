@@ -7,12 +7,14 @@ from collections.abc import Sequence
 from typing import Any
 
 import pytest
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from sf_agents import InvalidOutput, StageTeam
 from sf_core.artifacts import ArtifactContent, CodeChange, artifact_adapter
 from sf_core.enums import ChoiceArea, ModelTier, Risk, Stage, Undo, WorkItemType
 from sf_core.gates import CheckResult, Choice, Decision, Finding
 from sf_core.work import StageInput, StageOutput, WorkItem
 from sf_core_sdk.interfaces import ModelRequest, ModelResponse
+from sf_core_sdk.telemetry import create_tracer_provider
 
 type Json = dict[str, Any]
 
@@ -725,3 +727,35 @@ def test_many_files_raise_the_risk(team: StageTeam, extra: int, risk: Risk) -> N
 def test_only_build_has_signals(team: StageTeam, stage: Stage) -> None:
     signals = team.signals(make_input(stage), make_output(with_file("infra/main.tf")))
     assert (signals.detected_areas, signals.touched_paths, signals.risk) == ([], [], Risk.LOW)
+
+
+# traces
+
+
+def test_each_model_call_is_traced_without_its_content(
+    models: ScriptedModels, workspace: FakeWorkspace
+) -> None:
+    spans = InMemorySpanExporter()
+    tracer = create_tracer_provider(spans).get_tracer("test")
+    models.replies = [{"artifact": edited(CHANGE, "files", [])}, {"artifact": CHANGE}]
+    StageTeam(models, workspace, tracer).work(make_input(Stage.BUILD))
+    calls = [s for s in spans.get_finished_spans() if s.name == "chat build.code"]
+    assert [(s.attributes or {})["sf.model.repair"] for s in calls] == [False, True]
+    assert all("gen_ai.usage.input_tokens" in (s.attributes or {}) for s in calls)
+    saved = "".join(s.to_json() for s in calls)
+    assert models.requests[0].prompt[:40] not in saved
+
+
+def test_a_failed_model_call_keeps_only_the_error_type(workspace: FakeWorkspace) -> None:
+    class Down:
+        def complete(self, request: ModelRequest) -> ModelResponse:
+            raise ConnectionError(f"could not send: {request.prompt}")
+
+    spans = InMemorySpanExporter()
+    tracer = create_tracer_provider(spans).get_tracer("test")
+    with pytest.raises(ConnectionError):
+        StageTeam(Down(), workspace, tracer).work(make_input(Stage.BUILD))
+    (call,) = spans.get_finished_spans()
+    assert not call.status.is_ok
+    assert "ConnectionError" in call.to_json()
+    assert "could not send" not in call.to_json()

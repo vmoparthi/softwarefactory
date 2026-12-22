@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from typing import Any
 
+from opentelemetry.trace import SpanKind, Tracer, get_tracer
 from pydantic import BaseModel, ValidationError
 from sf_core.artifacts import (
     ArtifactContent,
@@ -15,6 +16,7 @@ from sf_core.artifacts import (
 from sf_core.enums import ModelTier, Stage
 from sf_core.gates import AiReview, CheckResult, Choice, GateSignals
 from sf_core.work import StageInput, StageOutput
+from sf_core_sdk import telemetry
 from sf_core_sdk.interfaces import ModelProvider, ModelRequest, Workspace
 
 from sf_agents import prompts
@@ -74,9 +76,12 @@ _CREWS = {
 class StageTeam:
     """Does, checks and reviews the work of the Define, Design and Build stages."""
 
-    def __init__(self, models: ModelProvider, workspace: Workspace) -> None:
+    def __init__(
+        self, models: ModelProvider, workspace: Workspace, tracer: Tracer | None = None
+    ) -> None:
         self._models = models
         self._workspace = workspace
+        self._tracer = tracer or get_tracer(telemetry.SCOPE)
 
     def work(self, given: StageInput) -> StageOutput:
         """Run the stage's steps in order. A question for a person stops the stage."""
@@ -107,7 +112,8 @@ class StageTeam:
             case Stage.DESIGN:
                 return check_design(given, output)
             case Stage.BUILD:
-                return check_build(given, output, self._workspace)
+                with self._tracer.start_as_current_span("workspace checks"):
+                    return check_build(given, output, self._workspace)
             case Stage.SHIP:
                 raise _not_built(given.stage)
 
@@ -135,21 +141,42 @@ class StageTeam:
     def _commit(self, given: StageInput, change: CodeChange) -> CodeChange:
         """Only the workspace says which commit this is, so drop anything the agent claimed."""
         proposal = change.model_copy(update={"branch": None, "head_commit": None})
-        return self._workspace.commit(given.work_item.id, proposal)
+        with self._tracer.start_as_current_span("workspace commit"):
+            return self._workspace.commit(given.work_item.id, proposal)
 
     def _ask[R: BaseModel](self, request: ModelRequest, reply_type: type[R]) -> R:
         """Call the model, with one repair call if the reply doesn't match the schema."""
-        data = self._models.complete(request).data
+        data = self._complete(request)
         try:
             return reply_type.model_validate(data)
         except ValidationError as error:
             prompt = repair_prompt(request.prompt, data, error)
-        data = self._models.complete(request.model_copy(update={"prompt": prompt})).data
+        data = self._complete(request.model_copy(update={"prompt": prompt}), repair=True)
         try:
             return reply_type.model_validate(data)
         except ValidationError as error:
             # "from None" keeps the rejected values out of logs.
             raise InvalidOutput(f"{request.task}: {'; '.join(describe(error))}") from None
+
+    def _complete(self, request: ModelRequest, repair: bool = False) -> dict[str, object]:
+        """One model call, with its size but not its content in the trace."""
+        attributes = {
+            telemetry.OPERATION: "chat",
+            telemetry.TASK: request.task,
+            telemetry.TIER: request.tier.value,
+            telemetry.REPAIR: repair,
+        }
+        name = f"chat {request.task}"
+        with self._tracer.start_as_current_span(name, kind=SpanKind.CLIENT, attributes=attributes):
+            response = self._models.complete(request)
+            telemetry.mark(
+                {
+                    telemetry.MODEL: response.model,
+                    telemetry.INPUT_TOKENS: response.input_tokens,
+                    telemetry.OUTPUT_TOKENS: response.output_tokens,
+                }
+            )
+        return response.data
 
 
 def _crew(stage: Stage) -> _Crew:

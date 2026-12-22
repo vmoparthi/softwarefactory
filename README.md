@@ -35,6 +35,14 @@ uv run sf demo
 
 You approve each stage in the terminal. The demo creates a tiny Python project in a new temporary folder and merges it to that project's `main`. Add `--yes` to approve everything.
 
+To see what happened in a run, use the folder the demo printed:
+
+```bash
+uv run sf trace <folder>
+```
+
+It lists every step with its time, tokens and result, and how long the run waited for a person. The data is in OpenTelemetry format in `traces.jsonl`. It holds no prompts, code, comments or error messages.
+
 **Checks for contributors:** `uv run ruff check .`, `uv run pyright`, `uv run pytest -n auto`.
 
 ## Key ideas

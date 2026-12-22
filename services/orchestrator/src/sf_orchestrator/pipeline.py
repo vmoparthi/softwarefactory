@@ -5,7 +5,7 @@ model or looks at the clock happens inside a step, and ids are derived, not rand
 Steps hand on artifact references, not contents, to keep checkpoints small.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from typing import Any
 from uuid import NAMESPACE_URL, uuid5
 
@@ -23,6 +23,7 @@ from aws_durable_execution_sdk_python.retries import (
     RetryStrategyConfig,
     create_retry_strategy,
 )
+from aws_durable_execution_sdk_python_otel import OtelPluginConfig, create_otel_plugin_factory
 from pydantic import ValidationError
 from sf_core.artifacts import CodeChange
 from sf_core.base import Model
@@ -53,6 +54,7 @@ from sf_core.work import (
     move_stage_run,
     move_work_item,
 )
+from sf_core_sdk import telemetry
 from sf_core_sdk.interfaces import AlreadyExists, Conflict
 from sf_gate_engine import (
     ACCEPTED,
@@ -119,7 +121,11 @@ def create_handler(services: Services) -> Callable[[Any, Any], Any]:
     def handler(event: Any, context: DurableContext) -> dict[str, Any]:
         return _Pipeline(services, context, StartEvent.model_validate(event)).run()
 
-    return durable_execution(handler)
+    if services.tracer_provider is None:
+        return durable_execution(handler)
+    # One trace per run, also across replays and long waits. Logs keep their own format.
+    config = OtelPluginConfig(tracer_provider=services.tracer_provider, enrich_logger=False)
+    return durable_execution(handler, plugins=[create_otel_plugin_factory(config)])
 
 
 class _Pipeline:
@@ -127,6 +133,10 @@ class _Pipeline:
         self.services = services
         self.context = context
         self.start = start
+        self.trace_tags = {
+            telemetry.ORG: start.org_id,
+            telemetry.WORK_ITEM: start.work_item_id,
+        }
         self.decisions: list[Decision] = []
         self.refs: dict[Stage, list[str]] = {}
         self.last_made: dict[Stage, list[str]] = {}  # also kept when a stage is sent back
@@ -144,6 +154,7 @@ class _Pipeline:
 
     def _run_stages(self) -> WorkItem:
         self.item = self._move_item(WorkItemState.IN_PROGRESS)
+        self.trace_tags[telemetry.PROJECT] = self.item.project_id
         self.decisions = self.step("decisions", _Decisions, self._load_decisions).decisions
         index = 0
         findings: list[Finding] = []
@@ -176,10 +187,20 @@ class _Pipeline:
         return _Decisions(decisions=found)
 
     def step[T: Model](
-        self, name: str, model: type[T], work: Callable[[], T], config: StepConfig = SAVE_STEP
+        self,
+        name: str,
+        model: type[T],
+        work: Callable[[], T],
+        config: StepConfig = SAVE_STEP,
+        tags: Mapping[str, telemetry.Value] | None = None,
     ) -> T:
         """Run once, save the result, and give the saved result back on replay."""
-        saved = self.context.step(lambda _: work().model_dump(mode="json"), name, config)
+
+        def run(_: object) -> dict[str, Any]:
+            telemetry.mark({**self.trace_tags, **(tags or {})})
+            return work().model_dump(mode="json")
+
+        saved = self.context.step(run, name, config)
         return model.model_validate(saved)
 
     def derived_id(self, *parts: object) -> str:
@@ -244,13 +265,13 @@ class _StageLoop:
     def _one_try(self) -> StageEnd | None:
         """None means: try again."""
         self._move(StageRunState.RUNNING)
-        draft = self.p.step(self._name("work"), Draft, self._work, AGENT_STEP)
+        draft = self._step(self._name("work"), Draft, self._work, AGENT_STEP)
         if draft.refs:
             self.p.last_made[self.stage] = draft.refs
         if draft.question is not None:
             signals = GateSignals()  # nothing was made yet, so there is nothing to measure
         else:
-            signals = self.p.step(
+            signals = self._step(
                 self._name("signals"),
                 GateSignals,
                 lambda: self.services.team.signals(self._input(), self._output(draft)),
@@ -266,16 +287,18 @@ class _StageLoop:
             self._move(StageRunState.RUNNING)
 
         self._move(StageRunState.CHECKING)
-        checks = self.p.step(
+        checks = self._step(
             self._name("checks"), _Checks, lambda: self._check(draft), AGENT_STEP
         ).results
         review = None
         if checks and all(check.passed for check in checks):
             self._move(StageRunState.AI_REVIEW)
-            review = self.p.step(
+            review = self._step(
                 self._name("review"), AiReview, lambda: self._review(draft), AGENT_STEP
             )
-        outcome = judge(self.rules, checks, review, signals)
+        outcome = self._step(
+            self._name("gate"), GateOutcome, lambda: self._judge(checks, review, signals)
+        )
         if outcome.verdict == "rework":
             return self._rework(outcome.findings)
         if outcome.verdict == "person":
@@ -324,11 +347,32 @@ class _StageLoop:
 
     def _check(self, draft: Draft) -> "_Checks":
         self.services.records.put_stage_run(self.run_state)
-        return _Checks(results=self.services.team.check(self._input(), self._output(draft)))
+        results = self.services.team.check(self._input(), self._output(draft))
+        telemetry.mark(
+            {
+                telemetry.CHECKS_PASSED: sum(result.passed for result in results),
+                telemetry.CHECKS_FAILED: [r.name for r in results if not r.passed],
+            }
+        )
+        return _Checks(results=results)
 
     def _review(self, draft: Draft) -> AiReview:
         self.services.records.put_stage_run(self.run_state)
-        return self.services.team.review(self._input(), self._output(draft))
+        review = self.services.team.review(self._input(), self._output(draft))
+        telemetry.mark(
+            {
+                telemetry.REVIEW_SCORE: review.score,
+                telemetry.REVIEW_BLOCKING: len(review.blocking),
+            }
+        )
+        return review
+
+    def _judge(
+        self, checks: list[CheckResult], review: AiReview | None, signals: GateSignals
+    ) -> GateOutcome:
+        outcome = judge(self.rules, checks, review, signals)
+        telemetry.mark({telemetry.GATE_VERDICT: outcome.verdict})
+        return outcome
 
     # What happens after the checks.
 
@@ -343,9 +387,7 @@ class _StageLoop:
 
     def _finish(self, draft: Draft) -> StageEnd | None:
         if self.stage is Stage.BUILD:
-            merged = self.p.step(
-                self._name("merge"), _Merge, lambda: self._merge(draft), AGENT_STEP
-            )
+            merged = self._step(self._name("merge"), _Merge, lambda: self._merge(draft), AGENT_STEP)
             if merged.cancelled:
                 return StageEnd(state=StageRunState.STOPPED)
             if merged.conflict is not None:
@@ -426,7 +468,7 @@ class _StageLoop:
             return decision
 
         name = f"decision:{self.p.asked}"
-        self.p.decisions = [*self.p.decisions, self.p.step(name, Decision, record)]
+        self.p.decisions = [*self.p.decisions, self._step(name, Decision, record)]
 
     def _ask_approval(
         self, draft: Draft, outcome: GateOutcome, review: AiReview | None, signals: GateSignals
@@ -566,6 +608,7 @@ class _StageLoop:
         record_id = self.p.derived_id("feedback", self.p.asked)
 
         def record() -> FeedbackRecord:
+            telemetry.mark({telemetry.PERSON_ACTION: response.action.value})
             entry = FeedbackRecord(
                 id=record_id,
                 org_id=self.p.start.org_id,
@@ -582,9 +625,18 @@ class _StageLoop:
             _once(lambda: self.services.ledger.append(entry))
             return entry
 
-        self.p.step(f"feedback:{self.p.asked}", FeedbackRecord, record)
+        self._step(f"feedback:{self.p.asked}", FeedbackRecord, record)
 
     # Bookkeeping.
+
+    def _step[T: Model](
+        self, name: str, model: type[T], work: Callable[[], T], config: StepConfig = SAVE_STEP
+    ) -> T:
+        tags = {
+            telemetry.STAGE: self.stage.value,
+            telemetry.ATTEMPT: self.run_state.attempt,
+        }
+        return self.p.step(name, model, work, config, tags)
 
     def _name(self, what: str) -> str:
         return f"{self.stage.value}:{self.p.visits}.{self.run_state.attempt}:{what}"
@@ -598,7 +650,7 @@ class _StageLoop:
             self.services.records.put_stage_run(self.run_state)
             return self.run_state
 
-        self.p.step(self._name(what), StageRun, save)
+        self._step(self._name(what), StageRun, save)
 
 
 class _Checks(Model):
