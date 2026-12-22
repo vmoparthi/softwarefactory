@@ -1,0 +1,23 @@
+title: Clean up customer records
+request: >-
+  A Python command line tool that cleans up old customer records in our CSV file, customers.csv.
+artifacts:
+  - type: intake.brief
+    problem: The customer file keeps records that are no longer needed.
+    goals: [Remove customer records that are older than 90 days]
+    non_goals: [Changing other files]
+    users: [Office staff]
+    project_type: cli
+  - type: requirements.prd
+    summary: A command line tool that deletes customer records older than 90 days.
+    stories:
+      - id: S-1
+        as_a: member of the office staff
+        i_want: to delete records whose last order is more than 90 days ago
+        so_that: we keep only the data we need
+        priority: must
+        acceptance_criteria:
+          - id: S-1.AC-1
+            given: a record with a last order 91 days ago and one with a last order 90 days ago
+            when: I run the tool
+            then: only the first record is deleted

@@ -1,0 +1,125 @@
+title: Expense totals
+request: >-
+  A small Python library that reads expenses from CSV text and gives the total per category. The
+  columns are date, category and amount. Totals must be exact to the cent. If an amount is wrong, say
+  in which line.
+artifacts:
+  - type: intake.brief
+    problem: Adding up expenses by hand takes time and leads to mistakes.
+    goals: [Give the exact total per category, Say which line is wrong]
+    non_goals: [Charts, Reading spreadsheets]
+    users: [Python developers]
+    project_type: library
+  - type: requirements.prd
+    summary: A Python library with one function that adds up expenses per category.
+    stories:
+      - id: S-1
+        as_a: Python developer
+        i_want: the total per category
+        so_that: I can see where the money goes
+        priority: must
+        acceptance_criteria:
+          - id: S-1.AC-1
+            given: two expenses of 0.10 and 0.20 in one category
+            when: I ask for the totals
+            then: the total is exactly 0.30, as a Decimal
+          - id: S-1.AC-2
+            given: a category in quotes that has a comma, such as "Food, drinks"
+            when: I ask for the totals
+            then: the comma is part of the category
+          - id: S-1.AC-3
+            given: a file with only the header line
+            when: I ask for the totals
+            then: I get an empty result
+      - id: S-2
+        as_a: Python developer
+        i_want: to know which line is wrong
+        so_that: I can correct it
+        priority: must
+        acceptance_criteria:
+          - id: S-2.AC-1
+            given: an amount that is not a finite number, such as "abc" or "NaN"
+            when: I ask for the totals
+            then: I get a ValueError with the number of the line. The header is line 1
+  - type: design.architecture
+    context: >-
+      One Python package, expenses, with one pure function:
+      total_by_category(csv_text: str) -> dict[str, Decimal]. The text starts with the header line
+      date,category,amount. It stores nothing.
+    components:
+      - id: c-1
+        name: total_by_category
+        responsibility: Read the CSV text, check the amounts and add them up
+        technology: Python standard library (csv, decimal)
+    story_coverage:
+      - { story: S-1, components: [c-1] }
+      - { story: S-2, components: [c-1] }
+    monthly_cost_usd: 0
+  - type: plan.tasks
+    tasks:
+      - id: t-1
+        title: Add up expenses per category
+        stories: [S-1]
+        touches: ["expenses/*.py", "tests/*.py"]
+      - id: t-2
+        title: Say which line is wrong
+        stories: [S-2]
+        depends_on: [t-1]
+        touches: ["expenses/*.py", "tests/*.py"]
+  - type: code.change
+    summary: Add the expenses library with tests
+    tasks: [t-1, t-2]
+    stories: [S-1, S-2]
+    files:
+      - path: expenses/__init__.py
+        content: |
+          """Add up expenses per category."""
+
+          import csv
+          import io
+          from decimal import Decimal, InvalidOperation
+
+
+          def total_by_category(csv_text: str) -> dict[str, Decimal]:
+              """Exact totals. ValueError with the line number if an amount is wrong."""
+              totals: dict[str, Decimal] = {}
+              rows = csv.DictReader(io.StringIO(csv_text, newline=""))
+              for row in rows:
+                  try:
+                      amount = Decimal(row["amount"])
+                  except (InvalidOperation, TypeError):
+                      amount = Decimal("NaN")
+                  if not amount.is_finite():
+                      raise ValueError(f"Line {rows.line_num}: the amount is not a number")
+                  category = row["category"]
+                  totals[category] = totals.get(category, Decimal(0)) + amount
+              return totals
+      - path: tests/test_expenses.py
+        content: |
+          from decimal import Decimal
+
+          import pytest
+
+          from expenses import total_by_category
+
+          HEADER = "date,category,amount\n"
+
+
+          def test_S_1_AC_1_exact_total():
+              text = HEADER + "2026-01-01,Travel,0.10\n2026-01-02,Travel,0.20\n"
+              assert total_by_category(text) == {"Travel": Decimal("0.30")}
+
+
+          def test_S_1_AC_2_comma_in_category():
+              text = HEADER + '2026-01-01,"Food, drinks",5\n'
+              assert total_by_category(text) == {"Food, drinks": Decimal(5)}
+
+
+          def test_S_1_AC_3_only_a_header():
+              assert total_by_category(HEADER) == {}
+
+
+          @pytest.mark.parametrize("amount", ["abc", "NaN"])
+          def test_S_2_AC_1_names_the_line(amount):
+              with pytest.raises(ValueError, match="3"):
+                  total_by_category(HEADER + f"2026-01-01,Travel,1\n2026-01-02,Travel,{amount}\n")

@@ -38,6 +38,7 @@ cdk.context.json
 .idea/
 .vscode/
 
-# Projects made with `sf console` and `sf new`
+# Made with `sf console`, `sf new` and `sf eval`
 sf-console/
 sf-project/
+sf-evals/

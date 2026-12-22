@@ -11,6 +11,7 @@ members = [
     "sf-core",
     "sf-core-sdk",
     "sf-deploy-aws",
+    "sf-evals",
     "sf-gate-engine",
     "sf-orchestrator",
     "sf-providers-agentcore",
@@ -937,6 +938,7 @@ dependencies = [
     { name = "sf-api" },
     { name = "sf-core" },
     { name = "sf-core-sdk" },
+    { name = "sf-evals" },
     { name = "sf-gate-engine" },
     { name = "sf-orchestrator" },
     { name = "sf-providers-agentcore" },
@@ -954,6 +956,7 @@ requires-dist = [
     { name = "sf-api", editable = "services/api" },
     { name = "sf-core", editable = "packages/sf_core" },
     { name = "sf-core-sdk", editable = "packages/sf_core_sdk" },
+    { name = "sf-evals", editable = "packages/sf_evals" },
     { name = "sf-gate-engine", editable = "packages/sf_gate_engine" },
     { name = "sf-orchestrator", editable = "services/orchestrator" },
     { name = "sf-providers-agentcore", editable = "packages/sf_providers_agentcore" },
@@ -1014,6 +1017,25 @@ requires-dist = [
     { name = "sf-core", editable = "packages/sf_core" },
     { name = "sf-core-sdk", editable = "packages/sf_core_sdk" },
     { name = "sf-providers-agentcore", editable = "packages/sf_providers_agentcore" },
+]
+
+[[package]]
+name = "sf-evals"
+version = "0.0.1"
+source = { editable = "packages/sf_evals" }
+dependencies = [
+    { name = "pyyaml" },
+    { name = "sf-agents" },
+    { name = "sf-core" },
+    { name = "sf-core-sdk" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "pyyaml", specifier = ">=6" },
+    { name = "sf-agents", editable = "packages/sf_agents" },
+    { name = "sf-core", editable = "packages/sf_core" },
+    { name = "sf-core-sdk", editable = "packages/sf_core_sdk" },
 ]
 
 [[package]]
@@ -1121,6 +1143,7 @@ dependencies = [
     { name = "sf-core" },
     { name = "sf-core-sdk" },
     { name = "sf-deploy-aws" },
+    { name = "sf-evals" },
     { name = "sf-gate-engine" },
     { name = "sf-orchestrator" },
     { name = "sf-providers-agentcore" },
@@ -1147,6 +1170,7 @@ requires-dist = [
     { name = "sf-core", editable = "packages/sf_core" },
     { name = "sf-core-sdk", editable = "packages/sf_core_sdk" },
     { name = "sf-deploy-aws", editable = "deploy/aws" },
+    { name = "sf-evals", editable = "packages/sf_evals" },
     { name = "sf-gate-engine", editable = "packages/sf_gate_engine" },
     { name = "sf-orchestrator", editable = "services/orchestrator" },
     { name = "sf-providers-agentcore", editable = "packages/sf_providers_agentcore" },

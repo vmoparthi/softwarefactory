@@ -135,7 +135,7 @@ Every stage ends at a **gate** with three steps:
 | A record of every step, with time and tokens | Works |
 | The same record in Amazon CloudWatch (AgentCore Observability) | New, not yet tested on a real AWS account |
 | Any Amazon Bedrock text model that accepts system prompts | New, not yet tested with real models |
-| Tests that measure how well the agents do (evals) | Next |
+| 24 test cases that measure how well the agents do ([evals guide](docs/guides/evals.md)) | New, not yet run with real models |
 | GitHub pull requests | Planned |
 | Two of the agents in your own AWS account ([trial guide](docs/guides/agentcore-trial.md)) | New, not yet deployed to a real AWS account |
 | The whole factory in your own AWS account | Designed, not built |
