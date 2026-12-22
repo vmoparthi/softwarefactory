@@ -72,15 +72,16 @@ class PrivateExporter(SpanExporter):
 
 
 def create_tracer_provider(
-    exporter: SpanExporter, remote: SpanExporter | None = None
+    exporter: SpanExporter | None = None, remote: SpanExporter | None = None
 ) -> TracerProvider:
-    """Sends each span on as soon as it ends, without private text.
+    """Sends each span to `exporter` as soon as it ends, without private text.
 
     `remote` gets the same spans in batches from another thread, so a slow network doesn't slow
     the run. Call `force_flush` at the end to send the last batch.
     """
     provider = TracerProvider(resource=Resource({SERVICE_NAME: SERVICE}))
-    provider.add_span_processor(SimpleSpanProcessor(PrivateExporter(exporter)))
+    if exporter is not None:
+        provider.add_span_processor(SimpleSpanProcessor(PrivateExporter(exporter)))
     if remote is not None:
         provider.add_span_processor(BatchSpanProcessor(PrivateExporter(remote)))
     return provider

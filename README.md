@@ -113,7 +113,8 @@ Every stage ends at a **gate** with three steps:
 | Any Amazon Bedrock text model that accepts system prompts | New, not yet tested with real models |
 | Tests that measure how well the agents do (evals) | Next |
 | GitHub pull requests | Planned |
-| Running in your own AWS account | Designed, not built |
+| Two of the agents in your own AWS account ([trial guide](docs/guides/agentcore-trial.md)) | New, not yet deployed to a real AWS account |
+| The whole factory in your own AWS account | Designed, not built |
 | Ship stage, existing repos, other languages and clouds | Designed, not built |
 | Single sign-on, multiple teams, compliance | Designed, not built. Will be open source too |
 

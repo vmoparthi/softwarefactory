@@ -1,0 +1,11 @@
+# Only what the agent image needs, so no secrets or local files can end up in it.
+*
+!pyproject.toml
+!uv.lock
+!packages
+!services
+!cli
+!deploy/aws/pyproject.toml
+**/tests
+**/__pycache__
+**/.*

@@ -5,9 +5,9 @@ from pathlib import Path
 
 import pytest
 from sf_cli import main
-from sf_cli.models import ModelSettings, load_settings
 from sf_core_sdk.interfaces import ModelProvider
 from sf_providers_agentcore.observability import CloudWatchExporter
+from sf_providers_agentcore.settings import ModelSettings, load_settings
 from sf_providers_local.demo import demo_answers
 from sf_providers_local.model import FakeModel
 from sf_providers_local.sandbox import NoSandbox

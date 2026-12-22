@@ -9,7 +9,7 @@
 ## 1. Why this spike
 The whole P1–P3 plan assumes Amazon Bedrock AgentCore can run long, tool‑heavy **coding** agents safely and affordably. If that assumption is wrong, we want to know in week 1, not month 3. The spike answers specific questions with measurements and ends in a **go / adjust / no‑go** decision.
 
-Spike code is throwaway. It lives in `spikes/agentcore/` and is never imported by product code.
+Spike code is throwaway. It lives in `spikes/agentcore/` and is never imported by product code. The deployment itself isn't throwaway: E1 uses the CDK project in `deploy/aws` ([guide](../guides/agentcore-trial.md)).
 
 ## 2. What the AWS docs already say (checked 2026‑12‑19)
 Sources: AgentCore quotas page, AgentCore pricing page. Numbers can change; the spike re‑checks them in our account.

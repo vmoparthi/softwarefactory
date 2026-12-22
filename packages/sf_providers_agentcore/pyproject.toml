@@ -4,7 +4,7 @@ version = "0.0.1"
 description = "Providers for AWS. The only package that may use the AWS SDK"
 requires-python = ">=3.12"
 license = "Apache-2.0"
-dependencies = ["boto3[crt]>=1.42,<2", "opentelemetry-exporter-otlp-proto-common>=1.40,<2", "opentelemetry-proto>=1.40,<2", "opentelemetry-sdk>=1.40,<2", "protobuf>=5", "sf-core", "sf-core-sdk"]
+dependencies = ["boto3[crt]>=1.42,<2", "opentelemetry-exporter-otlp-proto-common>=1.40,<2", "opentelemetry-proto>=1.40,<2", "opentelemetry-sdk>=1.40,<2", "protobuf>=5", "pyyaml>=6", "sf-core", "sf-core-sdk"]
 
 [tool.uv.sources]
 sf-core = { workspace = true }

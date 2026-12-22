@@ -17,13 +17,13 @@ from sf_core_sdk.interfaces import ModelFailed, SandboxUnavailable
 from sf_gate_engine import load_policy
 from sf_orchestrator import ReviewKind, ReviewRequest
 from sf_providers_agentcore.observability import CloudWatchExporter, connect_traces
+from sf_providers_agentcore.settings import load_settings
 from sf_providers_local.demo import demo_answers
 from sf_providers_local.model import FakeModel
 from sf_providers_local.sandbox import DockerSandbox, NoSandbox
 from sf_providers_local.traces import read_spans
 
 from sf_cli.local import TRACES, LocalFactory
-from sf_cli.models import load_settings
 from sf_cli.timeline import timeline
 
 USER = "you"

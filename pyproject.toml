@@ -12,7 +12,9 @@ dependencies = [
     "sf-providers-local",
     "sf-agents",
     "sf-orchestrator",
+    "sf-agent-runtime",
     "sf-cli",
+    "sf-deploy-aws",
 ]
 
 [dependency-groups]
@@ -29,7 +31,7 @@ dev = [
 package = false
 
 [tool.uv.workspace]
-members = ["packages/*", "services/*", "cli"]
+members = ["packages/*", "services/*", "cli", "deploy/aws"]
 
 [tool.uv.sources]
 sf-core = { workspace = true }
@@ -39,10 +41,12 @@ sf-providers-agentcore = { workspace = true }
 sf-providers-local = { workspace = true }
 sf-agents = { workspace = true }
 sf-orchestrator = { workspace = true }
+sf-agent-runtime = { workspace = true }
 sf-cli = { workspace = true }
+sf-deploy-aws = { workspace = true }
 
 [tool.pytest.ini_options]
-testpaths = ["packages", "services", "cli"]
+testpaths = ["packages", "services", "cli", "deploy"]
 addopts = "-q --strict-markers --import-mode=importlib"
 
 [tool.ruff]
@@ -63,7 +67,7 @@ ignore = ["RUF012"] # Pydantic copies mutable defaults for each instance
 "packages/sf_providers_agentcore/**" = ["S101", "TID251"]
 
 [tool.pyright]
-include = ["packages", "services", "cli"]
+include = ["packages", "services", "cli", "deploy"]
 typeCheckingMode = "strict"
 pythonVersion = "3.12"
 venvPath = "."
