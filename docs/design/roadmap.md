@@ -1,7 +1,7 @@
 # Software Factory — Roadmap (single source of truth)
 
 > This is the **only** roadmap. Other design docs link here instead of keeping their own.
-> Decisions: [ADR-0001](../adr/0001-aws-hosting-marketplace-open-core.md) (AWS) · [ADR-0002](../adr/0002-agentcore-first-provider-flavors.md) (provider flavors) · [ADR-0003](../adr/0003-single-postgres-database.md) (one Postgres) · [ADR-0007](../adr/0007-orchestration-lambda-durable-functions.md) (Lambda durable functions; replaces ADR-0004 Temporal) · [ADR-0005](../adr/0005-python-core-language.md) (Python) · [ADR-0006](../adr/0006-community-first-fully-open-source.md) (**Community first, fully open source, AgentCore on AWS**)
+> Decisions: [ADR-0001](../adr/0001-aws-hosting-marketplace-open-core.md) (AWS) · [ADR-0002](../adr/0002-agentcore-first-provider-flavors.md) (provider flavors) · [ADR-0003](../adr/0003-single-postgres-database.md) (one Postgres) · [ADR-0007](../adr/0007-orchestration-lambda-durable-functions.md) (Lambda durable functions; replaces ADR-0004 Temporal) · [ADR-0005](../adr/0005-python-core-language.md) (Python) · [ADR-0006](../adr/0006-community-first-fully-open-source.md) (**Community first, fully open source, AgentCore on AWS**) · [ADR-0008](../adr/0008-control-plane-lambda-api-gateway.md) (control plane on Lambda + API Gateway)
 
 ## Phases at a glance
 
@@ -18,7 +18,8 @@
 ## P0: Design (now)
 - Architecture, capabilities, AWS deployment, Platform Core ([01](01-architecture.md)–[04](04-platform-core.md))
 - Design review and gap register ([05](05-design-review.md)), threat model ([06](06-security-threat-model.md)), domain model ([07](07-domain-model.md)), P1 gap designs ([08](08-p1-gaps-design.md)), Stack Packs ([09](09-stack-packs.md)), intake and triggers ([10](10-intake-and-triggers.md)), code to build ([11](11-code-to-build.md))
-- ADR-0001 … ADR-0006
+- Solo users, database changes, app secrets ([12](12-solo-migrations-secrets.md))
+- ADR-0001 … ADR-0008
 
 ## P1: Walking skeleton (Python)
 **Platform Core**
@@ -28,6 +29,7 @@
 - Orchestration with Lambda durable functions; Gate Engine with three layers and **gate modes** (human approval by default); Cedar tool‑call checks; OPA gate policies; audit log
 - Feedback Ledger + rework and reroute loops
 - Single Postgres
+- `solo` policy profile, so one person can use the factory ([12 §1](12-solo-migrations-secrets.md))
 
 **Delivery**
 - Stages: Requirements → Design → Implementation, with full gates
@@ -37,7 +39,7 @@
 - Artifact schemas (Pydantic) for those three stages
 
 **Interfaces**
-- FastAPI public API + `sf` CLI
+- FastAPI public API on Lambda + API Gateway, and the `sf` CLI
 - Login: Cognito (AWS) / local dev user
 
 **Open source setup:** public repo, Apache‑2.0, CONTRIBUTING, DCO, security policy, CI.
@@ -50,6 +52,7 @@
 - Build stage on merge: CodeBuild, SBOM, signing, ECR scanning; merge queue; customer CI integration ([11](11-code-to-build.md))
 - **Onboarding pipeline** for existing repos + brownfield mode
 - AWS Cloud Pack (ECS or Lambda); dev and staging; deploy and rollback; IaC plan gates; cross‑account STS; deploy locks
+- Database migrations and per‑environment secrets for built apps ([12](12-solo-migrations-secrets.md))
 - Concurrency handling: parallel coders, merge queue, component leases
 - Intake: correlation and de‑duplication, Triage agent, trigger rules with limits and confirmation; schedules, CVE feed, Jira
 
@@ -81,8 +84,7 @@
 **Delivery**
 - 2nd and 3rd Cloud Packs (GCP, Azure or Kubernetes), 2nd Stack Pack
 - Preview environments, drift detection, prod deploys with two‑person rule
-- Database migration handling for built apps; app secrets per environment
-- Integration with existing CI/CD (GitHub Actions, Argo CD)
+- GitOps deploys through existing tools (Argo CD)
 
 **Experience and operations**
 - Console with review inbox; Slack/Teams approvals

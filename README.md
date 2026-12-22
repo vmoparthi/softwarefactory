@@ -15,9 +15,14 @@ idea ─► requirements ─► design ─► plan ─► code ─► test ─�
 ## Key ideas
 - **Any project, any cloud.** Stack Packs teach the factory a tech stack; Cloud Packs teach it a deployment target. A generic fallback pack covers everything else.
 - **Humans stay accountable.** Human approval at every gate by default; looser gate modes are opt‑in and governed.
-- **Runs in your AWS account.** Reference deployment uses Amazon Bedrock AgentCore, Bedrock (Claude), EKS, PostgreSQL and S3. Your code and data stay with you. A non‑AWS deployment flavor is planned.
+- **Runs in your AWS account.** Reference deployment uses Amazon Bedrock AgentCore, Bedrock (Claude), Lambda, API Gateway, PostgreSQL and S3. Your code and data stay with you. A non‑AWS deployment flavor is planned.
 - **Enterprise features included.** SSO, multi‑tenancy, guardrails and compliance are part of the open source edition.
 - **Python** core, Lambda durable functions for pipelines, Cedar + OPA for policy, MCP for agent tools.
+
+## Architecture on AWS
+![Software Factory on AWS](docs/diagrams/aws-architecture.svg)
+
+Editable source: [aws-architecture.drawio](docs/diagrams/aws-architecture.drawio)
 
 ## Documentation
 | Doc | What it covers |
@@ -33,6 +38,7 @@ idea ─► requirements ─► design ─► plan ─► code ─► test ─�
 | [Stack Packs](docs/design/09-stack-packs.md) | How stacks plug in; the first pack (Python/FastAPI) |
 | [Intake and triggers](docs/design/10-intake-and-triggers.md) | Where ideas come from; how events become Work Items |
 | [Code to build](docs/design/11-code-to-build.md) | Branches, pull requests, approvals in GitHub, merge and build |
+| [Solo users, database changes, app secrets](docs/design/12-solo-migrations-secrets.md) | One‑person teams, safe migrations, secrets agents never see |
 | [Roadmap](docs/design/roadmap.md) | Phases P0–P4 |
 | [Decisions (ADRs)](docs/adr/) | Why we chose what we chose |
 | [Spikes](docs/spikes/) | Experiments that test risky assumptions (first: AgentCore) |

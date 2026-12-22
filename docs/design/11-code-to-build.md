@@ -126,7 +126,7 @@ pr_gates:
         require: { count: 2 }
       - when: { migration: true }
         require: { role: data-owner }
-  allow_self_approval: false        # the Work Item requester cannot be the only approver
+  allow_self_approval: false        # the requester cannot be the only approver (true in the solo profile, 12 §1)
 ```
 Org guardrails can switch grouping off (one approval per gate) for regulated projects.
 

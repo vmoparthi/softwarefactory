@@ -4,9 +4,9 @@
 >
 > **Later update:** [ADR-0005](../adr/0005-python-core-language.md) (Python) and [ADR-0006](../adr/0006-community-first-fully-open-source.md) (Community first, fully open source) change editions, flavors and roadmap. B16 (pricing/licence enforcement) is now about the later commercial model only.
 >
-> **Status update (same day):** A1–A6 and B1–B5 are **resolved** (section D); B6–B10 are **designed** (section E). B11–B22 remain open.
+> **Status update (same day):** A1–A6 and B1–B5 are **resolved** (section D); B6–B10 are **designed** (section E). B11, B12, B15 and B17 are now designed or resolved, and B16 is deferred (2026‑12‑21). B13, B14 and B18–B22 remain open.
 >
-> Priority: **P0** = fix in the design before P1 build starts · **P1** = design during the P1 build · **P2** = before Marketplace launch · **Later** = backlog
+> Priority: **P0** = fix in the design before P1 build starts · **P1** = design during the P1 build · **P2** = before the Community public beta · **Later** = backlog
 
 ## A. Inconsistencies between docs
 
@@ -41,17 +41,17 @@
 | B9 | **Failure handling:** model outage, throttling, budget exhausted mid‑stage, agent stuck in loops, partial infra apply | Defined failure states per stage; pause‑and‑notify on budget; loop and stall detection; IaC apply always followed by state reconciliation; documented recovery playbooks |
 | B10 | **Monorepos and multi‑repo systems** (microservices across repos, shared libraries, cross‑repo changes) | Project can link multiple repos; Planner tasks carry a repo; coordinated PRs merged together |
 
-### P2: before Marketplace launch
+### P2: before the Community public beta
 
 | # | Gap | Proposed direction |
 |---|---|---|
-| B11 | **Database migrations and data changes in the *built* apps:** schema changes, backfills, irreversible changes | Migration artifacts are a separate gated item: expand/contract pattern by default, dry run on a staging copy, explicit human approval for destructive changes, a rollback plan required |
-| B12 | **Application secrets and config for the built apps** (per environment), separate from factory secrets | Cloud Pack defines the app secret store (Secrets Manager, Key Vault, Secret Manager); agents create references, never values; humans or a vault set values |
-| B13 | **Upgrading the factory in customer accounts:** new Marketplace versions, schema migrations, in‑flight durable executions, pack version pinning | Versioned upgrade path (N‑1 → N), Temporal workflow versioning, projects pin pack versions, upgrade pre‑checks and rollback |
+| B11 | **Database migrations and data changes in the *built* apps:** schema changes, backfills, irreversible changes | ✅ **Designed** in [12 §2](12-solo-migrations-secrets.md): classified migrations, expand then contract, dry run, person approves destructive changes |
+| B12 | **Application secrets and config for the built apps** (per environment), separate from factory secrets | ✅ **Designed** in [12 §3](12-solo-migrations-secrets.md): agents write references, never values |
+| B13 | **Upgrading the factory in customer accounts:** new versions, schema migrations, in‑flight durable executions, pack version pinning | **Open (P3).** Direction: running executions stay on their published Lambda version ([ADR-0007](../adr/0007-orchestration-lambda-durable-functions.md)), projects pin pack versions, database upgrades have pre‑checks and rollback (N‑1 → N) |
 | B14 | **Supportability:** we can't see inside customer accounts | Support bundle export (redacted logs, config, versions), health dashboard, opt‑in diagnostics telemetry |
-| B15 | **Existing customer CI/CD:** many already have GitHub Actions, Jenkins, Argo CD | Decide the "integrate vs replace" rule: default to **integrate** (the factory triggers and reads their CI; Cloud Pack can deploy via their GitOps) |
-| B16 | **Pricing and metering definition:** what is counted, and how licence checks behave offline or when expired | Short pricing ADR; behaviour on expiry: read‑only, never break running production apps |
-| B17 | **Small teams and solo users:** two‑person rules and role separation can't work with one person | Policy profile "solo" with explicit self‑approval and audit marking; Enterprise guardrails can forbid it |
+| B15 | **Existing customer CI/CD:** many already have GitHub Actions, Jenkins, Argo CD | ✅ **Resolved:** integrate, don't replace. Customer CI results feed the gates ([11 §5](11-code-to-build.md)) |
+| B16 | **Pricing and metering definition:** what is counted, and how licence checks behave offline or when expired | ⏸ **Deferred to P4** with the commercial model. The Community edition has no licence checks ([ADR-0006](../adr/0006-community-first-fully-open-source.md)) |
+| B17 | **Small teams and solo users:** two‑person rules and role separation can't work with one person | ✅ **Designed** in [12 §1](12-solo-migrations-secrets.md): `solo` policy profile, moved to P1 |
 
 ### Later
 

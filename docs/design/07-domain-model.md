@@ -18,7 +18,7 @@
 | **Artifact** | `id`, `type`, `schemaVersion`, `location` (git path + commit, or object key), `producedBy`, `status: current \| stale \| superseded`, `links[]` | Typed; validated against the schemas in §4 |
 | **GateEvaluation** | `id`, `stageRunId`, `policy@ver`, **`mode`** (`human_approval` \| `human_on_exception` \| `automated`), `exceptionTriggersHit[]`, `state`, `checks[]`, `aiReview`, `approvals[]`, `decision`, `decidedBy` (`human` \| `policy`), `sampledForAudit` | One per gate attempt; see gate modes in 01 §4 |
 | **FeedbackRecord** | see §5 | Append‑only Ledger |
-| **Approval / Waiver** | `who`, `role`, `decision`, `at`, `channel`; Waiver: `rule`, `justification`, `expiresAt` | |
+| **Approval / Waiver** | `who`, `role`, `decision`, `at`, `channel`, `selfApproved` ([12 §1](12-solo-migrations-secrets.md)); Waiver: `rule`, `justification`, `expiresAt` | |
 | **Deployment** | `id`, `environment`, `version`, `state`, `lockId`, `rollbackOf?` | Created by the Deploy stage |
 | **ChangeSet** | `id`, `workItemId`, `pullRequests[]` (repo, PR, merge order), `state`, `rollbackSet[]` | Groups linked PRs across repos ([08 §5.3](08-p1-gaps-design.md)) |
 | **ComponentLease** | `component`, `workItemId`, `mode: warn \| exclusive`, `expiresAt` | Advisory lock taken at Planning ([08 §1.2](08-p1-gaps-design.md)) |
@@ -186,7 +186,7 @@ stories: [S-1]
 files_changed: [{ path, change: enum[add, modify, delete] }]
 new_dependencies: [{ name, version, licence }]
 tests_added: [path]
-migration: bool                  # true → extra gate (gap B11)
+migration: bool                  # true → data.migration artifact, 12 §2
 summary: string                  # for the review packet
 ```
 Layer 1 checks: build passes; lint/format; tests pass (brownfield: no worse than baseline); secret scan clean; every new dependency passes licence and reputation checks.

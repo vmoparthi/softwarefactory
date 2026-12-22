@@ -394,5 +394,5 @@ Phases are in the single roadmap: [roadmap.md](roadmap.md). In short: `local` + 
 ## 7. Open decisions
 1. ~~**AgentCore region**~~ → **Decided:** us-east-1 for the first deployment and the P1 spike; other regions via pre‑flight checks.
 2. ~~**Retrieval store**~~ → **Decided:** Amazon S3 Vectors for the AgentCore flavor (pgvector in `local`/`oss`). Check its query latency, index limits and region availability in the P1 spike.
-3. **Control plane compute:** stay on EKS (one Helm chart for both flavors; recommended) or ECS Fargate for the AgentCore flavor.
+3. ~~**Control plane compute**~~ → **Decided:** Lambda + API Gateway on AWS ([ADR-0008](../adr/0008-control-plane-lambda-api-gateway.md)).
 4. ~~**Anthropic API fallback**~~ → **Decided:** off by default (Bedrock only); the operator can turn it on.

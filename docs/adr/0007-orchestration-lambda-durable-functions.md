@@ -48,4 +48,4 @@ Plain Lambda functions alone can't orchestrate: one invocation can't wait days f
 - ⚠️ Handler code is replayed on resume, so it must be **deterministic** (same rule as Temporal); enforce with lint rules and tests.
 - ⚠️ Per‑execution limits (30,000 operations, 100 MB) require passing references and splitting long pipelines.
 - ⚠️ Region support and maximum wait/callback behaviour must be confirmed in the AgentCore spike (not fully stated in the docs read).
-- ⚠️ With Temporal gone, EKS mainly hosts the API and Console. **Open question:** move the control plane to Lambda + API Gateway or ECS Fargate (separate ADR).
+- With Temporal gone, EKS is no longer needed on AWS: see [ADR-0008](0008-control-plane-lambda-api-gateway.md).

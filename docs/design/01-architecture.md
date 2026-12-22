@@ -1,6 +1,6 @@
 # Software Factory — Architecture Design (v0.1 draft)
 
-> See also: [02-platform-capabilities.md](02-platform-capabilities.md) (platform capability map) · [03-aws-deployment-and-distribution.md](03-aws-deployment-and-distribution.md) (AWS hosting, Marketplace, open source) · [04-platform-core.md](04-platform-core.md) (Platform Core pillars, AgentCore and open source flavors) · [ADR-0001](../adr/0001-aws-hosting-marketplace-open-core.md) · [ADR-0002](../adr/0002-agentcore-first-provider-flavors.md) · [ADR-0003](../adr/0003-single-postgres-database.md) · [05 review](05-design-review.md) · [06 threat model](06-security-threat-model.md) · [07 domain model](07-domain-model.md) · [08 P1 gap designs](08-p1-gaps-design.md) · [09 Stack Packs](09-stack-packs.md) · [10 Intake and triggers](10-intake-and-triggers.md) · [11 Code to build](11-code-to-build.md) · [ADR-0004](../adr/0004-orchestration-temporal-on-kubernetes.md) · [ADR-0005](../adr/0005-python-core-language.md) · [ADR-0006](../adr/0006-community-first-fully-open-source.md) · [roadmap](roadmap.md)
+> See also: [02-platform-capabilities.md](02-platform-capabilities.md) (platform capability map) · [03-aws-deployment-and-distribution.md](03-aws-deployment-and-distribution.md) (AWS hosting, Marketplace, open source) · [04-platform-core.md](04-platform-core.md) (Platform Core pillars, AgentCore and open source flavors) · [ADR-0001](../adr/0001-aws-hosting-marketplace-open-core.md) · [ADR-0002](../adr/0002-agentcore-first-provider-flavors.md) · [ADR-0003](../adr/0003-single-postgres-database.md) · [05 review](05-design-review.md) · [06 threat model](06-security-threat-model.md) · [07 domain model](07-domain-model.md) · [08 P1 gap designs](08-p1-gaps-design.md) · [09 Stack Packs](09-stack-packs.md) · [10 Intake and triggers](10-intake-and-triggers.md) · [11 Code to build](11-code-to-build.md) · [12 Solo users, database changes, app secrets](12-solo-migrations-secrets.md) · [ADR-0004](../adr/0004-orchestration-temporal-on-kubernetes.md) · [ADR-0005](../adr/0005-python-core-language.md) · [ADR-0006](../adr/0006-community-first-fully-open-source.md) · [roadmap](roadmap.md)
 
 ## 1. Vision
 
@@ -250,6 +250,7 @@ flowchart TB
 
 | Layer | AWS services |
 |---|---|
+| **API and Console** | **API Gateway + Lambda** (FastAPI); Console as static files on **S3 + CloudFront** ([ADR-0008](../adr/0008-control-plane-lambda-api-gateway.md)) |
 | **Intake** | GitHub Issues (label `factory`, `/factory`) → **API Gateway + Lambda** (verify webhook) → **EventBridge** ([10](10-intake-and-triggers.md)) |
 | **Orchestrator** | **Lambda durable functions**: one durable execution per Work Item; callbacks for approvals ([ADR-0007](../adr/0007-orchestration-lambda-durable-functions.md)) |
 | **Each stage** | **Context Engine** (Lambda + **S3 Vectors** + Git + Memory) → **AgentCore Runtime** running a Claude agent on **Bedrock** → tools through **AgentCore Gateway + Policy (Cedar) + Identity** |
@@ -258,32 +259,9 @@ flowchart TB
 | **Evals** (beside the pipeline) | Datasets in **S3**; runner as a **Lambda durable function**; scoring with **AgentCore Evaluations**; canary by the orchestrator; online evals + **CloudWatch** alarms → promote or roll back ([04 §3.10](04-platform-core.md)) |
 | **After merge** | **CodeBuild** (image, SBOM, signing with **KMS**) → **ECR** (store and scan) → Deploy through a Cloud Pack |
 
-```mermaid
-flowchart TB
-  GH[GitHub Issues] --> APIGW[API Gateway + Lambda] --> EB[EventBridge]
-  EB --> LDF[Lambda durable functions<br/>orchestrator]
-  subgraph Stage[Each stage]
-    CE[Context Engine<br/>S3 Vectors + Git + Memory] --> RT[AgentCore Runtime<br/>Claude on Bedrock]
-    RT --> GW[AgentCore Gateway<br/>Policy + Identity]
-  end
-  LDF --> Stage
-  subgraph Gate[Gate]
-    CB[CodeBuild checks] --> AIR[AI reviewer] --> HUM[Person approves<br/>GitHub PR]
-  end
-  Stage --> Gate
-  HUM -- review webhook → callback --> LDF
-  Gate --> MEM[AgentCore Memory]
-  Gate --> PG[(PostgreSQL + S3)]
-  LDF --> CW[CloudWatch]
-  LDF -- after merge --> BLD[CodeBuild → ECR] --> DEP[Deploy]
-  subgraph Evals[Evals - beside the pipeline]
-    DS[(Datasets in S3)] --> ER[Eval runner<br/>durable function] --> ACE[AgentCore Evaluations]
-    ACE --> REG[Agent registry<br/>approve / canary / roll back]
-  end
-  PG -. human decisions become eval cases .-> DS
-  REG -. agent versions .-> LDF
-  CW -. online metrics .-> ACE
-```
+![Software Factory on AWS: a request enters through GitHub or the Console, a Lambda durable function runs twelve stages, and each stage does the work, passes a gate and ships](../diagrams/aws-architecture.svg)
+
+Editable source: [aws-architecture.drawio](../diagrams/aws-architecture.drawio) (open it in [draw.io](https://app.diagrams.net)). To keep it readable, the diagram leaves out RDS Proxy, WAF, networking and the feedback loop into Evals.
 
 ### Components
 - **Orchestrator:** **AWS Lambda durable functions** ([ADR-0007](../adr/0007-orchestration-lambda-durable-functions.md)). Each Pipeline Run is one durable execution written in Python; each Stage is a child context; human gates are *callbacks* that can wait for days with no compute charge. Gives checkpoints, retries, timeouts and resume.
@@ -358,7 +336,7 @@ Initial pack set (proposed): Stacks: Node/TS API, Python API, React SPA. Clouds:
 | Agents | **Claude Agent SDK** + MCP tools | Built for tool‑using, multi‑step coding agents |
 | Policy | **Cedar** (runtime authorisation) + **OPA / Rego** (gates, IaC) | See [04 §3.8](04-platform-core.md) |
 | IaC | **OpenTofu/Terraform** first, Pulumi optional | Widest multi‑cloud coverage |
-| Hosting | **AWS**: EKS (control plane), **AgentCore** (runtime, gateway, memory, identity, observability), PostgreSQL, S3, Secrets Manager/KMS, EventBridge ([ADR-0001](../adr/0001-aws-hosting-marketplace-open-core.md)) | Marketplace distribution; Helm chart stays portable for open source |
+| Hosting | **AWS**: Lambda + API Gateway (control plane, [ADR-0008](../adr/0008-control-plane-lambda-api-gateway.md)), **AgentCore** (runtime, gateway, memory, identity, observability), PostgreSQL, S3, Secrets Manager/KMS, EventBridge ([ADR-0001](../adr/0001-aws-hosting-marketplace-open-core.md)) | No servers to run except the database |
 | Models | **Amazon Bedrock** (Claude) by default; Anthropic API optional | Data and token billing stay in the customer's AWS account |
 | Data | One PostgreSQL 15+ (RDS or Aurora on AWS) + S3 ([ADR-0003](../adr/0003-single-postgres-database.md)) | Boring, portable |
 | Sandboxes | AgentCore Runtime (`agentcore`), Docker (`local`), k8s + gVisor/Kata → Firecracker (`oss`) | See [04 §2](04-platform-core.md) |
@@ -392,7 +370,7 @@ softwarefactory/                 # public GitHub repo, Apache-2.0
   policies/  cedar/…  rego/…
   deploy/
     compose/                     # local flavor
-    helm/                        # control plane on EKS / any Kubernetes
+    helm/                        # later: non-AWS oss flavor only
     aws/cloudformation/          # AWS quick-start + pre-flight checks
     aws/terraform/
   docs/  design/…  adr/…

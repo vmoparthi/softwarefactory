@@ -4,7 +4,7 @@
 
 ## 1. Decisions in one paragraph
 
-The first release is the **open source Community edition**, which users install into **their own AWS account**. It uses **AgentCore** for runtime, memory, tool gateway, identity and observability, plus EKS, PostgreSQL, S3, S3 Vectors, Bedrock and EventBridge. **Enterprise‑grade features are open source too**: SSO, multi‑tenancy, guardrails and compliance. A non‑AWS `oss` flavor comes later for portability. Projects the factory *builds* can still deploy to **any cloud** through Cloud Packs. The commercial model (Marketplace listing with support, SaaS, support contracts) is decided later.
+The first release is the **open source Community edition**, which users install into **their own AWS account**. It uses **AgentCore** for runtime, memory, tool gateway, identity and observability, plus Lambda, API Gateway, PostgreSQL, S3, S3 Vectors, Bedrock and EventBridge. **Enterprise‑grade features are open source too**: SSO, multi‑tenancy, guardrails and compliance. A non‑AWS `oss` flavor comes later for portability. Projects the factory *builds* can still deploy to **any cloud** through Cloud Packs. The commercial model (Marketplace listing with support, SaaS, support contracts) is decided later.
 
 ---
 
@@ -37,7 +37,7 @@ There is **no feature split**: one codebase, no licence keys, no `ee/` directory
 **Commercial options to decide after Community traction:**
 | Option | Notes |
 |---|---|
-| AWS Marketplace listing (container product of the same software) with support/SLA | Uses customers' AWS commitments; the earlier listing design still applies: Helm on EKS + CloudFormation, License Manager / Metering for paid tiers |
+| AWS Marketplace listing (container product of the same software) with support/SLA | Uses customers' AWS commitments; the earlier listing design still applies: CloudFormation (the Helm part no longer applies, [ADR-0008](../adr/0008-control-plane-lambda-api-gateway.md)), License Manager / Metering for paid tiers |
 | Managed SaaS on our AWS | Marketplace SaaS listing possible |
 | Support and services contracts | No product changes needed |
 | Certified / partner pack programme | Builds the ecosystem |
@@ -46,57 +46,21 @@ There is **no feature split**: one codebase, no licence keys, no `ee/` directory
 
 ## 4. Reference deployment in the customer's AWS account
 
-```mermaid
-flowchart TB
-  subgraph CustAcct[User AWS account - factory account]
-    subgraph VPC[VPC - 3 AZs]
-      ALB[ALB + AWS WAF] --> API
-      subgraph EKS[Amazon EKS]
-        subgraph CP[Control plane node group]
-          API[Factory API]
-          Console[Console]
-          Orch[Factory API workers]
-          Gate[Gate engine + OPA]
-        end
-        subgraph RP[Runner pool - isolated nodes]
-          Runner[Agent runners]
-          SB[Sandboxes - one per agent run]
-        end
-      end
-      Aurora[(PostgreSQL - RDS or Aurora - factory records)]
-      LDF[Lambda durable functions - orchestrator]
-    end
-    S3[(S3 - artifacts, logs, review packets)]
-    ECR[(ECR - factory + sandbox images)]
-    SM[Secrets Manager + KMS]
-    Bedrock[Amazon Bedrock - Claude models]
-    CW[CloudWatch / OpenTelemetry]
-    EB[EventBridge - platform events]
-  end
+![Software Factory on AWS: a request enters through GitHub or the Console, a Lambda durable function runs twelve stages, and each stage does the work, passes a gate and ships](../diagrams/aws-architecture.svg)
 
-  subgraph Targets[Deployment targets]
-    AWST[Other AWS accounts - cross-account IAM roles]
-    GCP[GCP - workload identity federation]
-    AZ[Azure - federated credentials]
-    K8s[Any Kubernetes]
-  end
+Editable source: [aws-architecture.drawio](../diagrams/aws-architecture.drawio) (open it in [draw.io](https://app.diagrams.net)). To keep it readable, the diagram leaves out RDS Proxy, WAF, networking and the feedback loop into Evals.
 
-  IdP[Customer IdP - Okta / Entra / Cognito] --> ALB
-  GH[GitHub / GitLab] <--> API
-  Runner --> Bedrock
-  Runner --> S3
-  Runner --> SM
-  Orch --> Aurora
-  SB -->|short-lived creds| Targets
-```
+**Not on AWS:** there is no EKS cluster and no Helm chart ([ADR-0008](../adr/0008-control-plane-lambda-api-gateway.md)).
 
 ### AWS service choices
 
 | Need | AWS service | Notes |
 |---|---|---|
-| Compute (control plane) | **Amazon EKS** | Portable: the same Helm chart serves Community users on any Kubernetes |
-| Agent sandboxes | **AgentCore Runtime** sessions (AgentCore flavor, P1+). The EKS node group with gVisor/Kata (or EKS on Fargate) is the `oss` flavor (P3) | See §5 and [04 §3.2](04-platform-core.md) |
-| Database | **One PostgreSQL 15+** ([ADR-0003](../adr/0003-single-postgres-database.md)): RDS PostgreSQL (Starter), Aurora PostgreSQL (Standard/Enterprise), or the customer's own | Factory records, Feedback Ledger. Code uses standard Postgres only |
+| API and webhooks | **Lambda** behind **API Gateway** (REST, plus WebSocket for live updates) | [ADR-0008](../adr/0008-control-plane-lambda-api-gateway.md). Fargate is the fallback |
+| Console | Static files on **S3 + CloudFront** | |
+| Deploy runners | **CodeBuild** projects, one per runner pool | Each has its own IAM role |
+| Agent sandboxes | **AgentCore Runtime** sessions (AgentCore flavor, P1+). Kubernetes with gVisor/Kata is the non‑AWS `oss` flavor (later) | See §5 and [04 §3.2](04-platform-core.md) |
+| Database | **One PostgreSQL 15+** ([ADR-0003](../adr/0003-single-postgres-database.md)): RDS PostgreSQL (Starter), Aurora PostgreSQL (Standard/Enterprise), or the customer's own | Factory records, Feedback Ledger. Code uses standard Postgres only. **RDS Proxy** for Standard and Large; capped Lambda concurrency for Starter |
 | Workflows | **Lambda durable functions** (orchestrator) + plain **Lambda** for short jobs | Serverless; no charge while waiting for approvals ([ADR-0007](../adr/0007-orchestration-lambda-durable-functions.md)) |
 | Artifacts | **S3** (with versioning and Object Lock for audit) | |
 | Images | **ECR** | Factory images and Stack Pack sandbox images |
@@ -104,14 +68,14 @@ flowchart TB
 | LLMs | **Amazon Bedrock** (Claude) by default; Anthropic API optional | Data stays in the customer's account |
 | Events | **EventBridge** | Customers subscribe with their own rules |
 | Identity | Customer IdP via SAML/OIDC; **Cognito** for small installs | |
-| Edge | **ALB + WAF**, optionally private‑only via PrivateLink | |
+| Edge | **AWS WAF** on API Gateway and CloudFront; optional private API endpoint | |
 | Observability | **CloudWatch** + OpenTelemetry collector (export to Datadog/Grafana optional) | |
 | Infra as code for the factory itself | **CloudFormation** quick‑start and **Terraform** module (both open source) | |
 
 ### Sizing profiles (initial targets, to validate)
 | Profile | For | Shape |
 |---|---|---|
-| **Starter** | One team, evaluation | Single‑AZ, small EKS (2–3 nodes), **RDS PostgreSQL single instance**, 5 concurrent agent runs |
+| **Starter** | One team, evaluation | Single‑AZ, no RDS Proxy, **RDS PostgreSQL single instance**, 5 concurrent agent runs |
 | **Standard** | Several teams | Multi‑AZ, **Aurora PostgreSQL Serverless v2**, 25 concurrent runs |
 | **Large** | Many teams, compliance | Multi‑AZ, **Aurora PostgreSQL provisioned** (Global Database optional), separate deploy runner pools per business unit, PrivateLink, customer KMS keys, 100+ concurrent runs |
 | **Bring your own DB** | Customers with a Postgres standard | Any reachable PostgreSQL 15+ endpoint |
@@ -139,14 +103,14 @@ Results are shown in the Console's **Health** page and included in support bundl
 
 ## 5. Where agents run (execution plane on AWS)
 
-> In the AgentCore flavor, each agent run is an **AgentCore Runtime session** (see 04 §3.2); steps 2–5 below describe the **open source flavor** on EKS. Runner pools for deploy stages still apply in both flavors.
+> In the AgentCore flavor, each agent run is an **AgentCore Runtime session** (see 04 §3.2); steps 1–5 below describe the later non‑AWS **`oss` flavor** on Kubernetes. Runner pools apply in both; on AWS each pool is a CodeBuild project.
 
 1. The orchestrator queues an `AgentRun` task (in the `oss` flavor, on that flavor's orchestrator queue).
 2. A runner in the **runner pool** picks it up and starts a **fresh sandbox pod** from the Stack Pack image in ECR.
 3. The agent loop (Claude Agent SDK) runs **inside the sandbox**. Reasoning calls go to **Bedrock**; tool calls (MCP) run in the sandbox.
 4. Guardrails:
    - Kubernetes NetworkPolicy plus egress allow‑list (git host, package registries, Bedrock endpoint)
-   - IRSA / EKS Pod Identity giving each sandbox a narrowly scoped role for that run only
+   - workload identity giving each sandbox a narrowly scoped role for that run only
    - token, time and cost limits.
 5. Outputs go to git and S3, the trace goes to CloudWatch/S3, and **the pod is deleted**.
 
@@ -174,7 +138,7 @@ stages:
 | Licence | **Apache‑2.0** for everything (decided). No `ee/` directory, no licence keys |
 | Repo | Public GitHub monorepo (Python, uv workspaces; layout in 01 §10); packs in separate repos for independent release cycles |
 | Governance | Maintainers file, CONTRIBUTING, DCO, code of conduct, public roadmap, security policy (private vulnerability reporting) |
-| Releases | Semantic versioning; signed images (cosign) on ECR Public / GHCR; Helm chart repo; PyPI packages for `sf` CLI and SDKs |
+| Releases | Semantic versioning; signed images (cosign) on ECR Public / GHCR; Helm chart repo (`oss` flavor, later); PyPI packages for `sf` CLI and SDKs |
 | Installs | **AWS:** CloudFormation quick‑start or Terraform module (`agentcore` flavor). **Laptop:** `docker compose up` (`local` flavor). **Other platforms:** Helm with the `oss` flavor (later) |
 | Model access | Bedrock by default; Anthropic API or other providers via the Model Gateway |
 | Telemetry | None by default; optional anonymous usage stats with explicit opt‑in |
@@ -189,4 +153,4 @@ See the single roadmap: [roadmap.md](roadmap.md).
 1. ~~**Licence**~~ → **Decided:** Apache‑2.0 (most adoption; cloud vendors may host it commercially, accepted).
 2. **Commercial model** (after Community traction): Marketplace listing with support, SaaS, support contracts.
 3. ~~**Temporal**~~ → **Decided:** Lambda durable functions ([ADR-0007](../adr/0007-orchestration-lambda-durable-functions.md)).
-4. **Control plane compute:** with Temporal gone, EKS mainly hosts the API and Console. Move to Lambda + API Gateway or ECS Fargate? (separate ADR)
+4. ~~**Control plane compute**~~ → **Decided:** Lambda + API Gateway, Console on S3 + CloudFront ([ADR-0008](../adr/0008-control-plane-lambda-api-gateway.md)).
