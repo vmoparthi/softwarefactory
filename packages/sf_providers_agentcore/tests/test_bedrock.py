@@ -158,3 +158,20 @@ def test_every_tier_needs_a_model() -> None:
 )
 def test_finding_the_json(text: str, data: dict[str, object]) -> None:
     assert find_json(text) == data
+
+
+def test_an_expired_aws_login_is_not_repeated() -> None:
+    from botocore.exceptions import (  # pyright: ignore[reportMissingTypeStubs]
+        LoginRefreshRequired,
+    )
+
+    class Expired:
+        def converse(self, **request: Any) -> dict[str, Any]:
+            raise LoginRefreshRequired
+
+    model = BedrockModel({tier: BedrockChoice(id="vendor.model") for tier in ModelTier}, Expired())
+    request = ModelRequest(
+        task="t", tier=ModelTier.FAST, system="s", prompt="p", json_schema={}, tags={}
+    )
+    with pytest.raises(ModelFailed, match="aws login"):
+        model.complete(request)

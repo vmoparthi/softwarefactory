@@ -32,7 +32,7 @@ There is **no feature split**: one codebase, no licence keys, no `ee/` directory
 
 ## 3. Model costs and the commercial model (later)
 
-**Model costs:** LLM usage runs through **Amazon Bedrock in the user's own account**, so the user pays AWS directly for tokens and their data never leaves their account. A direct Anthropic API key remains an option.
+**Model costs:** LLM usage runs through **Amazon Bedrock in the user's own account**, so the user pays AWS directly for tokens and their data never leaves their account.
 
 **Commercial options to decide after Community traction:**
 | Option | Notes |
@@ -144,7 +144,7 @@ stages:
 | Governance | Maintainers file, CONTRIBUTING, DCO, code of conduct, public roadmap, security policy (private vulnerability reporting) |
 | Releases | Semantic versioning; signed images (cosign) on ECR Public / GHCR; PyPI packages for `sf` CLI and SDKs |
 | Installs | **AWS:** CloudFormation quick‑start or Terraform module (`agentcore` flavor). **Laptop:** `docker compose up` (`local` flavor). |
-| Model access | Bedrock by default; Anthropic API or other providers via the Model Gateway |
+| Model access | Any model in Bedrock; other providers can be added behind `ModelProvider` ([ADR-0011](../adr/0011-any-model-through-bedrock.md)) |
 | Telemetry | None by default; optional anonymous usage stats with explicit opt‑in |
 
 ---

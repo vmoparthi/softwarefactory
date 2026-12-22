@@ -381,6 +381,8 @@ Initial pack set (proposed): Stacks: Node/TS API, Python API, React SPA. Clouds:
 | Console | React + TypeScript (client generated from the API's OpenAPI spec) | The only TypeScript component |
 
 ## 10. Repo layout (proposed)
+Built so far: `cli`, `services/orchestrator`, `policies/gates`, and in `packages`: `sf_core`, `sf_core_sdk`, `sf_gate_engine`, `sf_agents`, `sf_providers_local` and `sf_providers_agentcore` (Bedrock only).
+
 ```
 softwarefactory/                 # public GitHub repo, Apache-2.0
   pyproject.toml                 # uv workspace root

@@ -112,7 +112,7 @@ Two levels:
   | Code, tests | `balanced`: good at code for its price |
   | Triage, summarising, classification | `fast`: quick and cheap |
 - **Prompt caching** for stable context prefixes (role prompt, conventions, repo map) to cut cost and latency.
-- **Fallback:** region / inference profile fallback on Bedrock; optional Anthropic API fallback, **off by default**, enabled by the operator.
+- **Fallback:** another region, inference profile or model on Bedrock.
 - **Guardrails:** Bedrock Guardrails for PII and content filters.
 - **Budgets enforced here:** each call carries `org/project/workitem/stage/agentRun` tags; the gateway refuses calls once a budget is spent.
 - **Model upgrades are governed:** a new model version must pass the Eval suite (§3.10) and get approval before routing changes.
@@ -418,7 +418,7 @@ providers:                     # optional per-pillar overrides
   runtime: agentcore           # or: docker (local only)
   models:
     default: bedrock
-    fallback: none             # or: anthropic-api (if the operator allows)
+    fallback: none             # or: another Bedrock model
 ```
 
 ---
@@ -443,4 +443,4 @@ Phases are in the single roadmap: [roadmap.md](roadmap.md). In short: `local` + 
 1. ~~**AgentCore region**~~ → **Decided:** us-east-1 for the first deployment and the P1 spike; other regions via pre‑flight checks.
 2. ~~**Retrieval store**~~ → **Decided:** none at first ([ADR-0010](../adr/0010-four-stages-and-simpler-platform.md)). If evals show a need, S3 Vectors is the first candidate.
 3. ~~**Control plane compute**~~ → **Decided:** Lambda + API Gateway on AWS ([ADR-0008](../adr/0008-control-plane-lambda-api-gateway.md)).
-4. ~~**Anthropic API fallback**~~ → **Decided:** off by default (Bedrock only); the operator can turn it on.
+4. ~~**Models outside Bedrock**~~ → **Decided:** Bedrock only for now, with any of its models ([ADR-0011](../adr/0011-any-model-through-bedrock.md)).

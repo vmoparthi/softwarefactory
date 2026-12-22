@@ -14,6 +14,7 @@ import boto3  # pyright: ignore[reportMissingTypeStubs]
 from botocore.config import Config  # pyright: ignore[reportMissingTypeStubs]
 from botocore.exceptions import (  # pyright: ignore[reportMissingTypeStubs]
     ClientError,
+    LoginError,
     NoCredentialsError,
     NoRegionError,
     ProfileNotFound,
@@ -42,6 +43,7 @@ _FINAL_ERRORS = {
     "ValidationException",
 }
 _NOT_SIGNED_IN = (
+    LoginError,
     NoCredentialsError,
     ProfileNotFound,
     TokenRetrievalError,

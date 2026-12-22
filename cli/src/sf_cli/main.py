@@ -135,7 +135,7 @@ def _run(factory: LocalFactory, item: WorkItem, folder: Path, yes: bool) -> None
 
 @app.command()
 def trace(
-    folder: Annotated[Path, typer.Argument(help="The folder a demo ran in.")],
+    folder: Annotated[Path, typer.Argument(help="The folder of the run.")],
 ) -> None:
     """Show what happened in a run: every step, how long it took and the tokens it used."""
     try:

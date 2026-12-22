@@ -24,7 +24,7 @@
 ## P1: Walking skeleton (Python)
 **Built so far:** the shared models, provider interfaces with a conformance suite, the Gate Engine, the stage agents with a **fake** model, the durable pipeline for Define → Design → Build, OpenTelemetry traces, a Docker sandbox for generated tests, a connection to any Amazon Bedrock model, `sf demo`, `sf new` and `sf trace`. On a laptop, records are in SQLite and the pipeline runs on the AWS durable execution test runner. That needs no Docker or AWS account; SAM local and DynamoDB Local come with the `agentcore` flavor.
 
-**Next:** a first run with real models, then evals, then GitHub pull requests, then AWS ([spike 01](../spikes/spike-01-agentcore.md)). The factory refuses a real model without a sandbox.
+**Next:** a first run with real models ([guide](../guides/first-run.md)), then evals, then GitHub pull requests, then AWS ([spike 01](../spikes/spike-01-agentcore.md)). The factory refuses a real model without a sandbox.
 
 **Platform Core**
 - Provider `Protocol`s + pytest conformance suite (runs against `local` and `agentcore`)
@@ -116,3 +116,5 @@ Each has a condition for coming back in [ADR-0010](../adr/0010-four-stages-and-s
 - Running outside AWS (the `oss` flavor)
 - Vector search over code (S3 Vectors)
 - Live Console updates over WebSocket
+
+**Parked:** Amazon Bedrock Gateway and smart routing are in gated preview. Look again when they are generally available ([ADR-0011](../adr/0011-any-model-through-bedrock.md)).
