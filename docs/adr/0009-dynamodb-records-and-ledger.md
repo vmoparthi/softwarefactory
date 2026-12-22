@@ -1,6 +1,6 @@
 # ADR-0009: DynamoDB for records and the Feedback Ledger (replaces PostgreSQL)
 
-- **Status:** Proposed (accepted when the pull request that adds it is merged)
+- **Status:** Accepted
 - **Date:** 2026-12-21
 - **Supersedes:** [ADR-0003](0003-single-postgres-database.md) (one PostgreSQL)
 - **Builds on:** [ADR-0007](0007-orchestration-lambda-durable-functions.md) (Lambda durable functions), [ADR-0008](0008-control-plane-lambda-api-gateway.md) (control plane on Lambda)
