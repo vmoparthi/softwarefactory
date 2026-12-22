@@ -85,11 +85,15 @@ The [roadmap](docs/design/roadmap.md) has the details and the order.
 
 ## Architecture
 
+**The goal** is a platform you install in your own AWS account. This is the design we are building towards. It isn't built yet.
+
+![Target architecture: Software Factory on AWS](docs/diagrams/aws-architecture.svg)
+
+Each part has [its own diagram](docs/diagrams/README.md).
+
 **Today,** everything runs on your computer. Only `sf new` calls a service outside it: Amazon Bedrock.
 
 ![What runs today on a laptop: the pipeline runs the stage agents with a fake AI model or Amazon Bedrock, tests run in a Docker sandbox, the Gate Engine decides, and approved code is merged in a local Git repo](docs/diagrams/runs-today.svg)
-
-**The goal** is a platform you install in your own AWS account. See the [target architecture](docs/diagrams/README.md#overview-the-target-design-on-aws) and a diagram of each part.
 
 ## Documentation
 
