@@ -34,6 +34,11 @@ idea ─► Define ─► Design ─► Build ─► Ship ─► running app
 
 Editable source: [aws-architecture.drawio](docs/diagrams/aws-architecture.drawio)
 
+## How each stage works
+![The loop every stage runs](docs/diagrams/gate-loop.svg)
+
+Editable source: [gate-loop.drawio](docs/diagrams/gate-loop.drawio)
+
 ## Documentation
 | Doc | What it covers |
 |---|---|

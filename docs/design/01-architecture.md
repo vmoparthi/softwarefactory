@@ -124,20 +124,9 @@ flowchart LR
 
 ## 4. Gate design (the heart of the system)
 
-```mermaid
-flowchart TD
-  S[Stage agent produces artifacts] --> A1[Layer 1: Deterministic checks]
-  A1 -- fail --> RW[Rework: findings fed back to stage agent]
-  A1 -- pass --> A2[Layer 2: AI reviewer agent]
-  A2 -- blocking findings --> RW
-  A2 -- pass --> H[Layer 3: Human review]
-  H -- approve --> N[Next stage]
-  H -- request changes --> RW
-  H -- reject --> X[Stop / back to an earlier stage]
-  RW --> S
-  RW -- "too many attempts, or going in circles" --> ESC[A person decides]
-  ESC -- "decision becomes a rule for the next try" --> S
-```
+![The loop every stage runs: an agent works, automatic checks and a separate AI reviewer check the result, then a person approves. Failed work is tried again up to 3 times. If tries run out, the work goes in circles, or a choice is hard to undo, a person decides, and the answer becomes a rule for the next try](../diagrams/gate-loop.svg)
+
+Editable source: [gate-loop.drawio](../diagrams/gate-loop.drawio). It shows the default mode, where a person reviews every item. The person reviewing can also send the work back to an earlier stage, take it over or reject it.
 
 ### Layer 1: Deterministic checks
 Tool‑based and objective: tests, linters, scanners, schema validators, `terraform plan`, infrastructure rules, cost estimators. Fast and cheap, so they always run first.
