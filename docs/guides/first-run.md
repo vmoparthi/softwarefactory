@@ -1,6 +1,6 @@
 # Your first run with real AI models
 
-`sf new` builds a small Python project with models in Amazon Bedrock. You approve every stage. To try the factory without AWS or costs, use `sf demo` instead (see the [README](../../README.md#try-it)).
+`sf new` builds a small Python project with models in Amazon Bedrock. You approve every stage. To try the factory without AWS or costs, use `sf demo` instead (see the [README](../../README.md#quick-start)).
 
 > This is new. It has been tested with prepared replies, not yet with real models. Start with something small.
 

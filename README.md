@@ -1,108 +1,107 @@
 # Software Factory
 
-**Open source platform where AI agents build software step by step, and people approve every stage.**
+[![CI](https://github.com/vmoparthi/softwarefactory/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/vmoparthi/softwarefactory/actions/workflows/ci.yml)
+[![Licence: Apache 2.0](https://img.shields.io/badge/licence-Apache_2.0-blue.svg)](LICENSE)
 
-You describe an idea or point it at an existing repo. Agents work through four stages: **Define, Design, Build and Ship**. Each stage ends at a **gate**: automated checks, then an independent AI reviewer, then a human who approves, asks for changes, or sends the work back. The factory learns from that feedback.
+**AI agents build your software in stages. You approve each stage before the next one starts.**
 
-```
-idea ─► Define ─► Design ─► Build ─► Ship ─► running app
-         gate      gate     gate     gate        │
-          ▲                                      │
-          └────── alerts and new requests ───────┘
+You describe what you want. Agents write the requirements, the design, and then the code and tests. After each stage, automatic checks run, a separate AI reviewer scores the work, and you decide: approve it, ask for changes, or send it back to an earlier stage.
 
-gate = automated checks → AI reviewer → human approval
-```
+> **Early development. Not ready for real projects.** The first three stages work on a laptop, for small Python projects. The connection to real AI models is new and has only been tested with prepared replies. See [what works today](#what-works-today).
 
-| Stage | What agents do | What you approve |
-|---|---|---|
-| **Define** | Clarify the request, write requirements | What will be built |
-| **Design** | Architecture, API, task plan, cost | How it will be built |
-| **Build** | Code, tests, security scans, independent review | One pull request |
-| **Ship** | Package, set up infrastructure, deploy to staging | The production release |
+## Quick start
 
-> **Status: early P1, not ready for real projects.** Define, Design and Build run on a laptop with a **fake AI model** whose answers are prepared. `sf new` uses real models in Amazon Bedrock, but it is new and not measured yet. There is no GitHub connection or AWS deployment yet, and Ship isn't built. The full design is in [`docs/`](docs/).
+Try the demo with no accounts and no costs. A fake AI model gives prepared answers, so you can see how the stages and approvals work.
 
-## Try it
-You need Git 2.41+, Python 3.12+ and [uv](https://docs.astral.sh/uv/). No AWS account or API key.
+You need Git 2.41+, Python 3.12+ and [uv](https://docs.astral.sh/uv/getting-started/installation/).
 
 ```bash
+git clone https://github.com/vmoparthi/softwarefactory.git
+cd softwarefactory
 uv sync --all-packages
-```
-
-```bash
 uv run sf demo
 ```
 
-You approve each stage in the terminal. The demo creates a tiny Python project in a new temporary folder and merges it to that project's `main`. Add `--yes` to approve everything.
+The demo builds a small word counting library in a new temporary folder. It stops at each stage and asks for your answer. To approve everything automatically, add `--yes`.
 
-The demo runs the project's tests directly on your computer. That is fine here, because the code is prepared. If you have [Docker](https://docs.docker.com/get-started/get-docker/), add `--docker` to run them in a sandbox with no network and no access to your files.
+At the end, it prints where the project is, and a command that shows every step. Run that command with `uv run` in front. Part of its output:
 
-**With real AI models:** you need Docker, an AWS sign-in on your computer, and access to the models in Amazon Bedrock. You can use any Bedrock text model that accepts system prompts. The [first run guide](docs/guides/first-run.md) explains the setup, step by step. Then run:
+```text
+Build, try 1
+  work          0.2 s   1 model call (1110 tokens in, 455 out)
+  checks        0.6 s   8 passed
+  review        0.0 s   score 0.93, 1 model call (1566 tokens in, 8 out)
+  gate          0.0 s   a person decides
+  person        0.1 s   approve
+  merge         0.1 s
+```
+
+## Build something with real AI models
+
+`sf new` builds a small Python project from your own request, using models in Amazon Bedrock. You choose the models. **AWS charges your account for them.**
+
+You also need [Docker](https://docs.docker.com/get-started/get-docker/) and an AWS account. Follow the [first run guide](docs/guides/first-run.md) to set up a budget alert, sign in and choose models. Then run:
 
 ```bash
 uv run sf new "A small library that turns text into a URL slug"
 ```
 
-Your request and the code go to the models you chose, and AWS charges your account. A run stops at the token limit in `models.yaml`. For now, projects are limited to Python without extra packages.
+- **Limits:** projects can use only Python's standard library and pytest. A run stops making model calls when it reaches your token limit.
+- **Safety:** the generated tests run in a Docker sandbox with no network and no access to your files.
+- **Privacy:** your request, the documents and the code go to Amazon Bedrock in your AWS account. Records of the run stay on your computer.
 
-To see what happened in a run, use the folder the command printed:
+## How it works
 
-```bash
-uv run sf trace <folder>
-```
+| Stage | What the agents do | What you approve |
+|---|---|---|
+| **1. Define** | Clarify the request and write the requirements | What will be built |
+| **2. Design** | Plan the architecture and the tasks | How it will be built |
+| **3. Build** | Write the code and tests | The code, before it is merged |
+| **4. Ship** (planned) | Package the app and deploy it to staging | The production release |
 
-It lists every step with its time, tokens and result, and how long the run waited for a person. The data is in OpenTelemetry format in `traces.jsonl`. It holds no prompts, code, comments or error messages.
+Every stage ends at a **gate** with three steps:
 
-**Want to help?** See [CONTRIBUTING](CONTRIBUTING.md).
+1. **Automatic checks**, such as running the tests.
+2. **An AI reviewer** that didn't do the work.
+3. **You.** Your comments go back to the agent, which tries again.
 
-## Key ideas
-- **Any project, any cloud.** Stack Packs teach the factory a tech stack; Cloud Packs teach it a deployment target. A generic fallback pack covers everything else.
-- **Humans stay accountable.** Human approval at every gate by default; looser gate modes are opt‑in and governed.
-- **Runs in your AWS account.** Reference deployment uses Amazon Bedrock AgentCore, Bedrock (any model), Lambda, API Gateway, DynamoDB and S3. Your code and data stay with you. Running outside AWS is possible later, but not planned yet.
-- **Enterprise features included.** SSO, multi‑tenancy, guardrails and compliance are part of the open source edition.
-- **Python** core, Lambda durable functions for pipelines, Cedar for access policy, MCP for agent tools.
+![The loop every stage runs: an agent works, automatic checks and an AI reviewer look at the result, and a person decides](docs/diagrams/gate-loop.svg)
 
-## Architecture today
-This is what `sf demo` and `sf new` run. With `sf demo` everything stays on your computer. `sf new` also calls models in Amazon Bedrock.
+## What works today
 
-![What runs today on a laptop: you start sf demo or sf new, the pipeline runs the stage agents with a fake AI model or Amazon Bedrock, tests run in a Docker sandbox, the Gate Engine decides, records go to SQLite, and approved code is merged in a local Git repo](docs/diagrams/runs-today.svg)
+| Feature | Status |
+|---|---|
+| Define, Design and Build stages with gates | Works on a laptop |
+| Docker sandbox for generated tests | Works |
+| A record of every step, with time and tokens | Works |
+| Any Amazon Bedrock text model that accepts system prompts | New, not yet tested with real models |
+| Tests that measure how well the agents do (evals) | Next |
+| GitHub pull requests | Planned |
+| Running in your own AWS account | Designed, not built |
+| Ship stage, existing repos, other languages and clouds | Designed, not built |
+| Single sign-on, multiple teams, compliance | Designed, not built. Will be open source too |
 
-Editable source: [runs-today.drawio](docs/diagrams/runs-today.drawio)
+The [roadmap](docs/design/roadmap.md) has the details and the order.
 
-## Target architecture on AWS
-This is the design we are building towards. It isn't built yet.
+## Architecture
 
-![Software Factory on AWS](docs/diagrams/aws-architecture.svg)
+**Today,** everything runs on your computer. Only `sf new` calls a service outside it: Amazon Bedrock.
 
-Editable source: [aws-architecture.drawio](docs/diagrams/aws-architecture.drawio)
+![What runs today on a laptop: the pipeline runs the stage agents with a fake AI model or Amazon Bedrock, tests run in a Docker sandbox, the Gate Engine decides, and approved code is merged in a local Git repo](docs/diagrams/runs-today.svg)
 
-## How each stage works
-![The loop every stage runs](docs/diagrams/gate-loop.svg)
-
-Editable source: [gate-loop.drawio](docs/diagrams/gate-loop.drawio)
-
-**Every box has its own diagram:** see [all diagrams](docs/diagrams/README.md).
+**The goal** is a platform you install in your own AWS account. See the [target architecture](docs/diagrams/README.md#overview-the-target-design-on-aws) and a diagram of each part.
 
 ## Documentation
-| Doc | What it covers |
-|---|---|
-| [First run guide](docs/guides/first-run.md) | Setting up AWS, Docker and models for `sf new` |
-| [Architecture](docs/design/01-architecture.md) | Stages, gates, gate modes, onboarding existing repos |
-| [Platform capabilities](docs/design/02-platform-capabilities.md) | Everything the platform offers |
-| [AWS deployment](docs/design/03-aws-deployment-and-distribution.md) | How it installs and runs on AWS |
-| [Platform Core](docs/design/04-platform-core.md) | The 12 shared services and their providers |
-| [Design review](docs/design/05-design-review.md) | Known gaps and their status |
-| [Threat model](docs/design/06-security-threat-model.md) | Security of the factory itself |
-| [Domain model](docs/design/07-domain-model.md) | Entities, state machines, artifact schemas |
-| [P1 gap designs](docs/design/08-p1-gaps-design.md) | Concurrency, review fatigue, failure handling, multi‑repo |
-| [Stack Packs](docs/design/09-stack-packs.md) | How stacks plug in; the first pack (Python/FastAPI) |
-| [Intake and triggers](docs/design/10-intake-and-triggers.md) | Where ideas come from; how events become Work Items |
-| [Code to build](docs/design/11-code-to-build.md) | Branches, pull requests, approvals in GitHub, merge and build |
-| [Solo users, database changes, app secrets](docs/design/12-solo-migrations-secrets.md) | One‑person teams, safe migrations, secrets agents never see |
-| [Scaling](docs/design/13-scaling.md) | What limits us, the work queue, and the load test |
-| [Roadmap](docs/design/roadmap.md) | Phases P0–P4 |
-| [Decisions (ADRs)](docs/adr/) | Why we chose what we chose |
-| [Spikes](docs/spikes/) | Experiments that test risky assumptions (first: AgentCore) |
+
+- **Use it:** [first run guide](docs/guides/first-run.md)
+- **Understand it:** [architecture](docs/design/01-architecture.md) and [diagrams](docs/diagrams/README.md)
+- **Follow the plan:** [roadmap](docs/design/roadmap.md) and [decisions](docs/adr/)
+- **Everything else:** [all documentation](docs/README.md)
+
+## Contributing
+
+Help is welcome. [CONTRIBUTING](CONTRIBUTING.md) explains the setup, the checks and where things are. For questions, bugs and ideas, [open an issue](https://github.com/vmoparthi/softwarefactory/issues).
 
 ## Licence
+
 [Apache License 2.0](LICENSE)
