@@ -278,7 +278,7 @@ Availability and limits of AgentCore Evaluations are checked in the spike (Q14).
 
 | Field | Example |
 |---|---|
-| Decision | `approve` · `request_changes` · `reject` · `reroute` · `take_over` |
+| Decision | `approve` · `request_changes` · `reject` · `reroute` · `take_over` · `decide` (answers an escalation) |
 | Comments | Anchored to the artifact location (file and line, spec section, plan resource) |
 | Category | requirement misunderstood · architecture · correctness · security · style · cost · test gap |
 | Severity | blocking / non‑blocking |
@@ -300,7 +300,7 @@ Availability and limits of AgentCore Evaluations are checked in the spike (Q14).
 Memory and eval data are *derived* from the Ledger and can always be traced back to it, or rebuilt from it.
 
 **3. Use, at four horizons.**
-- **This run:** `request_changes` becomes a structured rework task, injected by the Context Engine as top‑priority "gate feedback". `reroute` makes Orchestration send the Work Item back to the named stage. Downstream artifacts are marked **stale** and rebuilt. If anything was already deployed, the reroute creates a fix‑forward Work Item or a rollback; it never silently changes deployed state. `take_over` makes the human's diff the new artifact.
+- **This run:** `request_changes` becomes a structured rework task, injected by the Context Engine as top‑priority "gate feedback". `reroute` makes Orchestration send the Work Item back to the named stage. Downstream artifacts are marked **stale** and rebuilt. If anything was already deployed, the reroute creates a fix‑forward Work Item or a rollback; it never silently changes deployed state. `take_over` makes the human's diff the new artifact. `decide` becomes a fixed instruction for the next try ([01 §4](01-architecture.md)).
 - **This Work Item:** decisions go into Work Item memory, so later stages don't repeat the mistake.
 - **Project and org: the feedback ladder.** Repeated feedback moves down to cheaper, more reliable layers:
   ```

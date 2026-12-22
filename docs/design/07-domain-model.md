@@ -17,6 +17,7 @@
 | **AgentRun** | `id`, `stageRunId`, `step`, `agent@ver`, `model`, `sessionRef`, `contextManifestRef`, `onBehalfOf`, `state`, `cost`, `traceId` | One isolated session each |
 | **Artifact** | `id`, `type`, `schemaVersion`, `location` (git path + commit, or object key), `producedBy`, `status: current \| stale \| superseded`, `links[]` | Typed; validated against the schemas in §4 |
 | **GateEvaluation** | `id`, `stageRunId`, `policy@ver`, **`mode`** (`human_approval` \| `human_on_exception` \| `automated`), `exceptionTriggersHit[]`, `state`, `checks[]`, `aiReview`, `approvals[]`, `decision`, `decidedBy` (`human` \| `policy`), `sampledForAudit` | One per gate attempt; see gate modes in 01 §4 |
+| **Decision** | `id`, `workItemId`, `stageRunId`, `question`, `chosen`, `alternatives[]`, `undo: easy \| hard`, `decidedBy` (person or `agent@ver`), `status: active \| replaced` | Active decisions go into every later try and stage of the Work Item. An agent can only record `easy` ones, and can't replace a person's ([01 §4](01-architecture.md)) |
 | **FeedbackRecord** | see §5 | Append‑only Ledger |
 | **Approval / Waiver** | `who`, `role`, `decision`, `at`, `channel`, `selfApproved` ([12 §1](12-solo-migrations-secrets.md)); Waiver: `rule`, `justification`, `expiresAt` | |
 | **Deployment** | `id`, `environment`, `version`, `state`, `lockId`, `rollbackOf?` | Created by the Deploy step in Ship |
@@ -65,13 +66,18 @@ stateDiagram-v2
   AwaitingHuman --> Stopped: reject
   AwaitingHuman --> Escalated: SLA breached
   Rework --> Running: attempt < max_rework_loops
-  Rework --> Escalated: attempt = max_rework_loops
-  Escalated --> AwaitingHuman: human takes over / gives guidance
+  Rework --> Escalated: attempt = max_rework_loops, or going in circles
+  Running --> Escalated: hard-to-undo choice needs a person
+  Escalated --> Running: person decides, saved as a Decision for the next try
+  Escalated --> AwaitingHuman: person takes over, or a backup approver steps in
+  Escalated --> Rerouted: person sends it to an earlier stage
+  Escalated --> Stopped: person rejects
   Passed --> [*]
   Rerouted --> [*]
   Stopped --> [*]
 ```
 Rules:
+- **Escalated → Running** always carries a new `Decision`. If the loop had stopped, the attempt count resets, once per StageRun. Answering a question about a choice doesn't change the count. Security and test checks still apply; a Decision can't waive them.
 - **Ship** is approved before the last environment. After `Passed`, the Deployment (§2.4) runs and is verified, and rolls back by itself if verification fails.
 - **Build** can only pass when every step is green on the head commit of the pull request.
 - **Rerouted** ends this StageRun; the PipelineRun starts a new StageRun at the target stage, and every artifact downstream of the target is marked `stale`.
@@ -213,10 +219,11 @@ id: uuid
 gate_evaluation_id: uuid
 stage_run_id: uuid
 work_item_id: uuid
-decision: enum[approve, request_changes, reject, reroute, take_over]
+decision: enum[approve, request_changes, reject, reroute, take_over, decide]   # decide = answers an escalation
 comments:
   - { anchor: { artifact_id, path?, line?, section? }, text, category: enum[requirements, architecture, correctness, security, style, cost, test_gap, other], severity: enum[blocking, non_blocking] }
 reroute: { target_stage, target_step?, reason, root_cause_step }     # when decision = reroute
+decision_ref: uuid               # the Decision record, when decision = decide
 human_edit: { commit_sha? , diff_ref? }                  # when decision = take_over
 context: { agent: name@ver, model, context_manifest_ref, ai_review_verdict, ai_review_score }
 reviewer: { user_id, role }

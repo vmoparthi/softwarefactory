@@ -135,7 +135,8 @@ flowchart TD
   H -- request changes --> RW
   H -- reject --> X[Stop / back to an earlier stage]
   RW --> S
-  RW -- "> N attempts" --> ESC[Escalate to a human]
+  RW -- "too many attempts, or going in circles" --> ESC[A person decides]
+  ESC -- "decision becomes a rule for the next try" --> S
 ```
 
 ### Layer 1: Deterministic checks
@@ -183,6 +184,10 @@ gates:
     ai_review: { required: true, min_score: 0.8 }
     human:     { approvers: 1, roles: [maintainer] }
     max_rework_loops: 3
+    going_in_circles:        # stop early and ask a person
+      same_finding_returns: 2
+      change_grows_beyond_plan: 2x
+    ask_first: [stored_data, public_contract, security, new_dependency, infrastructure, cost]
     sla_hours: 24            # remind, then escalate
   design:
     human: { approvers: 1, roles: [architect] }
@@ -210,7 +215,26 @@ gates:
 The Build stage works on **one pull request**. Its steps (code, test, security, review) report as separate checks, and a person gives **one GitHub approval** once they're green. Policy adds approvers for risky changes. Details: [11 §6](11-code-to-build.md).
 
 ### Rework loop
-Findings are turned into a structured task for the agent of the step they concern. Only affected steps re-run, for quick feedback. The full set of checks must then be green on the exact commit that merges. After `max_rework_loops` failed attempts, the gate escalates to a human instead of looping forever.
+Findings are turned into a structured task for the agent of the step they concern. Only affected steps re-run, for quick feedback. The full set of checks must then be green on the exact commit that merges.
+
+**When the loop stops and a person decides:**
+- `max_rework_loops` attempts have failed, or
+- the work is **going in circles**: the same blocking finding comes back after a fix, fixes undo each other, or the change grows far beyond the task plan.
+
+**The person's answer becomes a rule.** It's saved as a **decision** on the Work Item. The next try gets it as a fixed instruction, and the AI reviewer checks that it was followed. The attempt count starts again, but only once. If the loop stops again, the person takes over, reroutes or rejects.
+
+### Choices the agent may settle itself
+Stopping for every open question wastes people's time, so the test is **how hard the choice is to undo**:
+
+| Choice | Examples | What happens |
+|---|---|---|
+| **Easy to undo** with an ordinary code change | Internal structure, naming, a private helper | The agent picks one, and lists the choice and the alternative at the top of the review packet |
+| **Hard to undo** | Stored data, public APIs or events, security behaviour, new dependencies, infrastructure, cost above the limit | The agent stops and asks a person |
+
+- A choice already approved in Define or Design isn't asked again.
+- If it's unclear which kind a choice is, it counts as hard to undo.
+- The agent's own label isn't trusted. The Gate Engine also checks the paths and contracts that changed, and stops the work if a hard-to-undo choice was labelled easy.
+- This never skips a gate. The person still approves the stage and can reverse any listed choice.
 
 ---
 

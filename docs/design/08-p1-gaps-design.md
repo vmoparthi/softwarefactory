@@ -64,6 +64,7 @@ The human review requirement at every gate stays (as specified). The goal is to 
 | Human wait time per gate | Rising week over week |
 | Reviews per person per day | Above team threshold (default 15) |
 | Time spent per review vs size of change | **Rubber‑stamping**: big changes approved in seconds |
+| Questions asked per Work Item | Rising: agents stop too often. Near zero with many reversed choices: they stop too rarely |
 | Override rate | Near zero for a long time (no real checking) or very high (agents not good enough) |
 
 The Console shows these per reviewer and team. Rubber‑stamping triggers a gentle nudge and a sample audit, not a block.
@@ -71,10 +72,11 @@ The Console shows these per reviewer and team. Rubber‑stamping triggers a gent
 ### 3.2 Better review packets
 Every packet opens with a **one‑screen summary**:
 1. What changed and why, in 5 lines, linked to stories.
-2. **Risk score** and why (size, blast radius, environment, sensitive areas touched).
-3. What the AI reviewer flagged, and what it checked and found fine.
-4. **"Look here first"**: the 3–5 places most worth a human's attention.
-5. Diff ordered by risk, not by file name; generated and mechanical changes collapsed.
+2. **Choices the agent made**, each with the alternative, so they're easy to reverse ([01 §4](01-architecture.md)).
+3. **Risk score** and why (size, blast radius, environment, sensitive areas touched).
+4. What the AI reviewer flagged, and what it checked and found fine.
+5. **"Look here first"**: the 3–5 places most worth a human's attention.
+6. Diff ordered by risk, not by file name; generated and mechanical changes collapsed.
 
 ### 3.3 Fewer, better‑timed reviews
 - **Pipeline profiles per Work Item type:** small types (chore, dependency bump, docs) use a shorter pipeline with fewer gates. The human gate is still there, just at fewer points.
@@ -104,6 +106,7 @@ Earned autonomy is now expressed through **gate modes** (`human_approval`, `huma
 | Model provider outage | Gateway error rate | Pause affected AgentRuns (`Paused` flag) | Resume automatically when healthy |
 | Budget exhausted | Gateway / Runtime launcher | Hard stop; StageRun `Paused` | Notify the budget owner; a budget increase is an approval |
 | Agent stuck or looping | Stall detector: no progress for N min, repeated identical tool calls, token burn without output | Kill session; retry once with a "you appear stuck" hint and the last checkpoint | Then `Failed(stalled)` → escalate |
+| Rework going in circles | Same finding returns, fixes undo each other, or the change outgrows the plan | Stop before the attempt limit | A person decides; the answer becomes a rule for the next try ([01 §4](01-architecture.md)) |
 | Invalid output (schema) | Output validation | One repair attempt with the validation errors | Then `Failed` → retry or escalate |
 | Tool failure | Tool Gateway | Retry idempotent tools; for non‑idempotent, reconcile state first | Escalate with the tool log |
 | Sandbox / session crash | Runtime | Restart session from the last git checkpoint | Count towards retry limit |

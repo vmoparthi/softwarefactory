@@ -24,7 +24,7 @@ PostgreSQL was chosen mainly because Temporal needed it, and to share one databa
 
    | Table | Holds |
    |---|---|
-   | `sf-core` | Orgs, projects, Work Items, runs, gates, approvals, deployments, intake events, agent registry |
+   | `sf-core` | Orgs, projects, Work Items, runs, gates, approvals, decisions, deployments, intake events, agent registry |
    | `sf-ledger` | Feedback Records, append-only |
    | `sf-locks` | Deploy locks, intake leases |
 3. **Moving only the ledger was rejected.** It would leave PostgreSQL running, and one approval would have to update two databases.

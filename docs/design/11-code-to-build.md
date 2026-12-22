@@ -71,11 +71,12 @@ Opened by the factory **GitHub App** when the task plan is done on `wi/<id>` and
 
 **PR description = review packet** (08 §3.2):
 1. Summary (5 lines), linked stories and acceptance criteria
-2. Risk score and why
-3. What the AI reviewer flagged and what it found fine
-4. "Look here first" (3–5 locations)
-5. New dependencies, migrations, contract changes (flagged)
-6. Links: Work Item, design, trace, cost so far
+2. Choices the agent made, with the alternatives
+3. Risk score and why
+4. What the AI reviewer flagged and what it found fine
+5. "Look here first" (3–5 locations)
+6. New dependencies, migrations, contract changes (flagged)
+7. Links: Work Item, design, trace, cost so far
 
 **Labels:** `factory`, Work Item type, risk level, `generic-pack` when the fallback pack is used.
 
